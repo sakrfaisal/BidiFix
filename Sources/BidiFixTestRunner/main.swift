@@ -1,0 +1,122 @@
+import Foundation
+import BidiFixCore
+
+var passed = 0
+var failed = 0
+
+func assertTrue(_ condition: Bool, _ message: String) {
+    if condition {
+        print("  ✅ PASS: \(message)")
+        passed += 1
+    } else {
+        print("  ❌ FAIL: \(message)")
+        failed += 1
+    }
+}
+
+func assertEqual<T: Equatable>(_ actual: T, _ expected: T, _ message: String) {
+    if actual == expected {
+        print("  ✅ PASS: \(message)")
+        passed += 1
+    } else {
+        print("  ❌ FAIL: \(message)\n     Expected: \(expected)\n     Actual:   \(actual)")
+        failed += 1
+    }
+}
+
+print("========================================")
+print("Running BidiFormatter Unit Tests")
+print("========================================")
+
+// 1. User sample test
+let sample = "Claude Code: كامل في Claude Code ويدعم تبويب، ~/.gemini/config/hooks.json يقرآن نفس الملف"
+print("\n[Test 1: User Prompt Sample]")
+let ratio = BidiFormatter.arabicRatio(sample)
+assertTrue(ratio > 0.30, "Arabic ratio > 30% (actual: \(String(format: "%.1f%%", ratio * 100)))")
+
+let direction = BidiFormatter.detectBaseDirection(sample)
+assertEqual(direction, .rtl, "Base direction detected as RTL")
+
+let formatted = BidiFormatter.format(sample)
+assertTrue(formatted.hasPrefix(BidiFormatter.RLI), "Formatted starts with RLI (U+2067)")
+assertTrue(formatted.hasSuffix(BidiFormatter.PDI), "Formatted ends with PDI (U+2069)")
+
+let isolatedClaude = "\(BidiFormatter.LRI)Claude Code\(BidiFormatter.PDI)"
+let isolatedPath = "\(BidiFormatter.LRI)~/.gemini/config/hooks.json\(BidiFormatter.PDI)"
+assertTrue(formatted.contains(isolatedClaude), "Claude Code wrapped with LRI...PDI")
+assertTrue(formatted.contains(isolatedPath), "Path ~/.gemini/config/hooks.json wrapped with LRI...PDI")
+
+let expectedSample = "\(BidiFormatter.RLI)\(isolatedClaude): كامل في \(isolatedClaude) ويدعم تبويب، \(isolatedPath) يقرآن نفس الملف\(BidiFormatter.PDI)"
+assertEqual(formatted, expectedSample, "Exact formatted sample structure matches")
+
+// 2. Idempotence
+print("\n[Test 2: Idempotence]")
+let secondPass = BidiFormatter.format(formatted)
+assertEqual(secondPass, formatted, "Double-formatting produces identical string")
+
+// 3. Markdown bullets
+print("\n[Test 3: Markdown Bullets]")
+let bulletLine = "- \(sample)"
+let formattedBullet = BidiFormatter.format(bulletLine)
+assertTrue(formattedBullet.hasPrefix("- "), "Unordered bullet '- ' preserved at start")
+assertEqual(formattedBullet, "- \(expectedSample)", "Bullet content properly isolated")
+
+let numberedLine = "1. \(sample)"
+let formattedNumbered = BidiFormatter.format(numberedLine)
+assertTrue(formattedNumbered.hasPrefix("1. "), "Numbered bullet '1. ' preserved at start")
+
+// 4. Code in backticks
+print("\n[Test 4: Inline Code in Backticks]")
+let codeText = "راجع الملف `config.json` للاطلاع"
+let formattedCode = BidiFormatter.format(codeText)
+let expectedCodeWrap = "\(BidiFormatter.LRI)`config.json`\(BidiFormatter.PDI)"
+assertTrue(formattedCode.contains(expectedCodeWrap), "Backticked code wrapped with LRI...PDI")
+
+// 5. URLs
+print("\n[Test 5: URLs]")
+let urlText = "الرابط https://github.com متاح الآن"
+let formattedUrl = BidiFormatter.format(urlText)
+let expectedUrlWrap = "\(BidiFormatter.LRI)https://github.com\(BidiFormatter.PDI)"
+assertTrue(formattedUrl.contains(expectedUrlWrap), "URL wrapped with LRI...PDI")
+
+// 6. Numbers
+print("\n[Test 6: Numbers]")
+let numText = "يحتوي على 100 عنصر جديد"
+let formattedNum = BidiFormatter.format(numText)
+let expectedNumWrap = "\(BidiFormatter.LRI)100\(BidiFormatter.PDI)"
+assertTrue(formattedNum.contains(expectedNumWrap), "Numbers wrapped with LRI...PDI")
+
+// 7. Pure English
+print("\n[Test 7: Pure English (LTR)]")
+let engText = "Purely English text remains unchanged."
+assertEqual(BidiFormatter.format(engText), engText, "English text not modified")
+assertEqual(BidiFormatter.detectBaseDirection(engText), .ltr, "English detected as LTR")
+
+// 8. Pure Arabic
+print("\n[Test 8: Pure Arabic]")
+let arText = "نص عربي خالص بدون كلمات لاتينية"
+assertEqual(BidiFormatter.detectBaseDirection(arText), .rtl, "Arabic detected as RTL")
+assertEqual(BidiFormatter.format(arText), "\(BidiFormatter.RLI)\(arText)\(BidiFormatter.PDI)", "Arabic wrapped in RLI...PDI")
+
+// 9. Empty and whitespace
+print("\n[Test 9: Empty & Whitespace]")
+assertEqual(BidiFormatter.format(""), "", "Empty string returns empty")
+assertEqual(BidiFormatter.format("   \n\n"), "   \n\n", "Whitespace only returns unchanged")
+
+// 10. Manual direction override
+print("\n[Test 10: Manual Direction Override]")
+let mixed = "Mixed text كلمة عربية"
+let forcedLTR = BidiFormatter.format(mixed, forcedDirection: .ltr)
+assertTrue(!forcedLTR.contains(BidiFormatter.RLI), "Forced LTR does not contain RLI")
+let forcedRTL = BidiFormatter.format(mixed, forcedDirection: .rtl)
+assertTrue(forcedRTL.contains(BidiFormatter.RLI), "Forced RTL contains RLI")
+
+print("\n========================================")
+print("Results: \(passed) passed, \(failed) failed")
+print("========================================")
+
+if failed > 0 {
+    exit(1)
+} else {
+    exit(0)
+}

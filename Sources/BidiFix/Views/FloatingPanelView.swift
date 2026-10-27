@@ -142,24 +142,43 @@ public struct FloatingPanelView: View {
         .padding(.vertical, 10)
     }
     
-    // MARK: - Empty State
+    // MARK: - Empty State (Distinguishes between missing permission vs genuinely empty selection)
     
     private var emptyStateView: some View {
         VStack(spacing: 12) {
-            Image(systemName: "text.magnifyingglass")
-                .font(.system(size: 32))
-                .foregroundColor(.secondary)
-            
-            Text("No text selected")
-                .font(.headline)
-            
-            Text("Select text in any app and press ⌃⌥B, or copy text (⌘C) and press ⌃⌥B.")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 28)
-            
-            HStack(spacing: 10) {
+            if !accessibilityManager.isTrusted {
+                Image(systemName: "hand.raised.circle.fill")
+                    .font(.system(size: 36))
+                    .foregroundColor(.orange)
+                
+                Text("Accessibility Permission Required")
+                    .font(.headline)
+                
+                Text("BidiFix cannot capture selected text without Accessibility permission.\n\nTip: If BidiFix is already in the list, remove it (-) and re-add it (+) so macOS recognizes the updated app.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                
+                Button("Open Accessibility Settings") {
+                    accessibilityManager.openSystemSettings()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
+            } else {
+                Image(systemName: "text.magnifyingglass")
+                    .font(.system(size: 32))
+                    .foregroundColor(.secondary)
+                
+                Text("No text selected")
+                    .font(.headline)
+                
+                Text("Select any mixed Arabic/English text in any application, then press ⌃⌥B.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
+                
                 Button(action: {
                     controller.pasteFromClipboard()
                 }) {
@@ -168,20 +187,11 @@ public struct FloatingPanelView: View {
                         Text("Paste from Clipboard")
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .controlSize(.regular)
-                
-                if !accessibilityManager.isTrusted {
-                    Button("Accessibility Settings...") {
-                        accessibilityManager.openSystemSettings()
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.regular)
-                }
             }
-            .padding(.top, 4)
         }
-        .frame(height: 170)
+        .frame(height: 180)
         .frame(maxWidth: .infinity)
         .onAppear {
             accessibilityManager.checkStatus()

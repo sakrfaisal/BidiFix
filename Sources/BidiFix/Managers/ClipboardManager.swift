@@ -3,7 +3,7 @@ import CoreGraphics
 import ApplicationServices
 import BidiFixCore
 
-/// Manages selection capture via Accessibility API, Cmd+C simulation, clipboard fallback, in-place pasting, and restoration.
+/// Manages selection capture via Accessibility API, robust Cmd+C simulation, in-place pasting, and clipboard preservation.
 public final class ClipboardManager {
     public static let shared = ClipboardManager()
     
@@ -79,55 +79,101 @@ public final class ClipboardManager {
         return nil
     }
     
-    /// Simulates Cmd+C keystroke via CGEvent with isolated modifier state.
+    /// Simulates Cmd+C keystroke with full key-down and key-up sequence.
+    /// Compatible with Cocoa, Carbon, WebKit, and Electron/Chromium apps.
     private func simulateCommandC() {
-        let source = CGEventSource(stateID: .privateState)
+        let source = CGEventSource(stateID: .combinedSessionState)
         
-        // Key code 8 is ANSI 'c' (kVK_ANSI_C)
-        guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 0x08, keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 0x08, keyDown: false) else {
-            return
+        // 1. Explicitly release any physical modifier keys (Control: 0x3B/0x3E, Option: 0x3A/0x3D)
+        for key in [0x3B, 0x3E, 0x3A, 0x3D] as [CGKeyCode] {
+            if let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false) {
+                up.flags = []
+                up.post(tap: .cghidEventTap)
+            }
         }
         
-        keyDown.flags = .maskCommand
-        keyUp.flags = []
+        // 2. Press Command down (kVK_Command = 0x37 / 55)
+        if let cmdDown = CGEvent(keyboardEventSource: source, virtualKey: 0x37, keyDown: true) {
+            cmdDown.flags = .maskCommand
+            cmdDown.post(tap: .cghidEventTap)
+        }
         
-        keyDown.post(tap: .cghidEventTap)
-        keyUp.post(tap: .cghidEventTap)
+        // 3. Press 'C' down (kVK_ANSI_C = 0x08 / 8)
+        if let cDown = CGEvent(keyboardEventSource: source, virtualKey: 0x08, keyDown: true) {
+            cDown.flags = .maskCommand
+            cDown.post(tap: .cghidEventTap)
+        }
+        
+        // 4. Release 'C' up
+        if let cUp = CGEvent(keyboardEventSource: source, virtualKey: 0x08, keyDown: false) {
+            cUp.flags = .maskCommand
+            cUp.post(tap: .cghidEventTap)
+        }
+        
+        // 5. Release Command up
+        if let cmdUp = CGEvent(keyboardEventSource: source, virtualKey: 0x37, keyDown: false) {
+            cmdUp.flags = []
+            cmdUp.post(tap: .cghidEventTap)
+        }
     }
     
-    /// Simulates Cmd+V keystroke via CGEvent to paste text into the active application.
+    /// Simulates Cmd+V keystroke to paste text into the active application.
     private func simulateCommandV() {
-        let source = CGEventSource(stateID: .privateState)
+        let source = CGEventSource(stateID: .combinedSessionState)
         
-        // Key code 9 is ANSI 'v' (kVK_ANSI_V)
-        guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: false) else {
-            return
+        // 1. Release modifier keys
+        for key in [0x3B, 0x3E, 0x3A, 0x3D] as [CGKeyCode] {
+            if let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false) {
+                up.flags = []
+                up.post(tap: .cghidEventTap)
+            }
         }
         
-        keyDown.flags = .maskCommand
-        keyUp.flags = []
+        // 2. Command Down
+        if let cmdDown = CGEvent(keyboardEventSource: source, virtualKey: 0x37, keyDown: true) {
+            cmdDown.flags = .maskCommand
+            cmdDown.post(tap: .cghidEventTap)
+        }
         
-        keyDown.post(tap: .cghidEventTap)
-        keyUp.post(tap: .cghidEventTap)
+        // 3. 'V' Down (kVK_ANSI_V = 0x09 / 9)
+        if let vDown = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: true) {
+            vDown.flags = .maskCommand
+            vDown.post(tap: .cghidEventTap)
+        }
+        
+        // 4. 'V' Up
+        if let vUp = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: false) {
+            vUp.flags = .maskCommand
+            vUp.post(tap: .cghidEventTap)
+        }
+        
+        // 5. Command Up
+        if let cmdUp = CGEvent(keyboardEventSource: source, virtualKey: 0x37, keyDown: false) {
+            cmdUp.flags = []
+            cmdUp.post(tap: .cghidEventTap)
+        }
     }
     
-    /// Captures the currently selected text across any application.
-    ///
-    /// 1. Tries reading via Accessibility API for instant capture.
-    /// 2. If not available, backs up clipboard, simulates ⌘C via CGEvent, and restores clipboard.
-    /// 3. If simulated ⌘C is blocked, falls back to the current clipboard contents seamlessly.
+    /// Captures the currently selected text across any active application.
     public func captureSelectedText() async -> String {
-        // Small settle delay (50ms) to ensure shortcut keys are fully released by the system
-        try? await Task.sleep(nanoseconds: 50_000_000)
+        // 1. Wait for user to release physical shortcut modifiers (Control & Option)
+        for _ in 0..<12 {
+            let flags = NSEvent.modifierFlags
+            if !flags.contains(.control) && !flags.contains(.option) {
+                break
+            }
+            try? await Task.sleep(nanoseconds: 20_000_000) // 20 ms
+        }
         
-        // 1. Try fast path: Direct Accessibility API
+        // Settle delay for WindowServer
+        try? await Task.sleep(nanoseconds: 30_000_000) // 30 ms
+        
+        // 2. Try fast path: Direct Accessibility API
         if let axText = getSelectedTextViaAccessibility(), !axText.isEmpty {
             return axText
         }
         
-        // 2. Try simulated ⌘C with clipboard backup and restore
+        // 3. Simulate Cmd+C with clipboard backup and restore
         let pasteboard = NSPasteboard.general
         let backup = backupGeneralPasteboard()
         let initialChangeCount = pasteboard.changeCount
@@ -148,24 +194,17 @@ public final class ClipboardManager {
             }
         }
         
-        // Restore original clipboard contents
+        // Restore original clipboard contents immediately
         restoreGeneralPasteboard(from: backup)
         
-        // 3. Final attempt via Accessibility
+        // 4. Try Accessibility again if pasteboard change was missed
         if capturedText.isEmpty {
             if let axText = getSelectedTextViaAccessibility(), !axText.isEmpty {
                 capturedText = axText
             }
         }
         
-        // 4. Smart Fallback: Check current clipboard string
-        // If simulation was blocked by system permissions or app sandbox, use current clipboard
-        if capturedText.isEmpty {
-            if let clipString = pasteboard.string(forType: .string), !clipString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                capturedText = clipString
-            }
-        }
-        
+        // Do NOT fall back to stale clipboard text to avoid showing old unrelated copies.
         return capturedText
     }
     
@@ -176,7 +215,7 @@ public final class ClipboardManager {
         pasteboard.setString(text, forType: .string)
         
         // Pause briefly for target application to regain active focus
-        try? await Task.sleep(nanoseconds: 70_000_000)
+        try? await Task.sleep(nanoseconds: 80_000_000)
         
         simulateCommandV()
     }

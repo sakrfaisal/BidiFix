@@ -29,6 +29,16 @@ codesign --force --deep --sign - "$APP_DIR"
 # Touch bundle so macOS Finder immediately reloads the icon cache
 touch "$APP_DIR"
 
+# Install to /Applications if writable
+if [ -d "/Applications" ] && [ -w "/Applications" ]; then
+    echo "Installing to /Applications/BidiFix.app..."
+    rm -rf "/Applications/BidiFix.app"
+    cp -R "$APP_DIR" "/Applications/"
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/BidiFix.app 2>/dev/null || true
+    touch /Applications/BidiFix.app
+    echo "✅ Installed to /Applications/BidiFix.app"
+fi
+
 echo "✅ Successfully built and packaged: $APP_DIR"
 echo "You can launch it with: open \"$APP_DIR\""
 chmod +x Scripts/build_app.sh

@@ -1,65 +1,126 @@
-# BidiFix
+<p align="center">
+  <img src="docs/icon.png" alt="BidiFix application icon" width="112">
+</p>
 
-**BidiFix** is a lightweight, high-performance macOS menu bar application (macOS 13+) built in Swift and SwiftUI that fixes unreadable mixed Arabic/English text across any macOS application.
+<h1 align="center">BidiFix</h1>
 
----
+<p align="center">
+  <strong>Make mixed Arabic and English text readable on macOS.</strong><br>
+  A small, open-source menu bar utility for bidirectional text.
+</p>
 
-## 🎯 Purpose & How It Works
+<p align="center">
+  <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-24292f">
+  <img alt="Swift 5.9+" src="https://img.shields.io/badge/Swift-5.9%2B-F05138">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0D9488"></a>
+</p>
 
-Mixed Arabic and English text frequently becomes garbled in modern applications due to bidirectional (BiDi) algorithm ambiguities. Embedded Latin phrases, file paths, numbers, or URLs inside Arabic text cause words, punctuation, and path segments to appear flipped or reversed.
+## Why BidiFix?
 
-**BidiFix** provides two instant solutions:
-1. **Floating Preview (⌃⌥B):** Select text in any application $\rightarrow$ press `⌃⌥B` $\rightarrow$ floating panel appears near cursor showing fixed alignment, word & character counts, font size controls, RTL/LTR toggle, and buttons to copy or replace in-place.
-2. **Direct In-Place Fix (⌃⌥⇧B):** Select text $\rightarrow$ press `⌃⌥⇧B` $\rightarrow$ text is instantly formatted and replaced right where you typed it!
+Arabic reads right to left; English, file paths, URLs and numbers generally read left to right. When they appear in the same sentence, the default writing direction of a text area can make punctuation or portions of a sentence appear in an unexpected order.
 
----
+BidiFix applies Unicode bidirectional isolate controls to mixed text and displays it in a native, correctly aligned floating preview. You can copy the result or replace the selection in the source application. It is focused on display direction and alignment, not translation or rewriting.
 
-## ✨ Features
+![Before and after: a mixed Arabic and English sample displayed in a left-to-right field, then after BidiFix formatting and right-to-left rendering](docs/before-after.png)
 
-- **Menu Bar Only:** Runs as an accessory (`LSUIElement = true`, `MenuBarExtra`, no Dock icon). Menu includes *Settings*, *Check Accessibility Permission*, and *Quit*.
-- **In-Place Text Replacement:** 
-  - Click **"Replace in Place"** (or press **⌘↵**) in the floating panel to replace the selected text directly inside the active app.
-  - Or trigger **Direct In-Place Fix** via global shortcut (`⌃⌥⇧B` by default).
-- **Popup Statistics (Words & Characters):**
-  - Displays live word and character count (`X كلمة | Y حرف`) directly in the floating popup header.
-- **Configurable Global Shortcuts:** Powered by [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts):
-  - Preview Shortcut: `⌃⌥B` (Control + Option + B).
-  - Direct In-Place Shortcut: `⌃⌥⇧B` (Control + Option + Shift + B).
-- **Clipboard Auto-Fix (Optional):** Toggle in Settings to automatically format mixed Arabic text copied to the clipboard.
-- **Clipboard Preservation:** Backs up the entire pasteboard before reading selection and restores it immediately.
-- **Advanced Text Processing (`BidiFormatter`):**
-  - **Base Direction Detection:** Ratio of Arabic characters (`> 30%` triggers RTL; otherwise LTR).
-  - **Embedded LTR Runs:** Isolates English words, phrases, file paths (`~/.gemini/config/hooks.json`), URLs (`https://...`), inline code in backticks (`` `...` ``), and numbers using Unicode **LRI** (`U+2066`) and **PDI** (`U+2069`).
-  - **Paragraph Wrapping:** Wraps RTL paragraphs in Unicode **RLI** (`U+2067`) and **PDI** (`U+2069`).
-  - **Markdown Preservation:** Line by line processing, preserving line breaks, indentation, and Markdown bullets (`-`, `*`, `+`, `1.`, checkboxes, headers).
-  - **Idempotence:** Strips existing isolate marks prior to formatting to prevent nested duplicates.
-- **Floating NSPanel:**
-  - Floats above other windows near your cursor (`NSEvent.mouseLocation`).
-  - Native `NSTextView` with proper writing direction and alignment.
-  - Selectable text and adjustable font size (`-` / `+` controls).
-  - Closes on **Esc** or clicking outside.
+*Rendered with the actual formatter and macOS text rendering; this is an illustrative comparison, not a screenshot of a particular third-party app.*
 
----
+## Features
 
-## 🛠️ Build & Run Instructions
+- **Floating preview:** inspect corrected text with automatic direction detection and a manual RTL/LTR toggle.
+- **Direct correction:** replace selected editable text in place using a keyboard shortcut.
+- **Copy corrected text:** use the result in another application.
+- **Smart isolation:** wraps English phrases, paths, links, numbers and inline code in Unicode LTR isolates when processing Arabic-heavy lines.
+- **Basic Markdown structure:** preserves common list, heading and blockquote prefixes and line breaks.
+- **Menu bar utility:** stays out of the Dock, supports customizable global shortcuts, font size and optional clipboard auto-formatting.
+- **Offline:** formatting is performed on your Mac, with no account or API key.
+
+## Quick start
+
+1. Build and open BidiFix using the instructions below.
+2. In **System Settings → Privacy & Security → Accessibility**, grant BidiFix permission to read selected text and perform the shortcuts.
+3. Select a sentence containing Arabic and English.
+4. Press **Control + Option + B** to preview the text. Use **Copy fixed text** or **Replace in Place** when ready.
+
+| Shortcut | Action |
+| --- | --- |
+| Control + Option + B | Show floating preview |
+| Control + Option + Shift + B | Correct and replace selection directly |
+| Command + Return | Replace from the floating preview |
+| Escape | Dismiss preview |
+
+Change the global shortcuts, font size and clipboard behavior via the BidiFix menu bar → Settings.
+
+## Build from source
+
+**Requirements:** macOS 13 (Ventura) or newer, Git, and Swift 5.9+ with the macOS developer tools (Xcode or Xcode Command Line Tools).
 
 ```bash
-# Build and package BidiFix.app
+git clone https://github.com/sakrfaisal/BidiFix.git
+cd BidiFix
 ./Scripts/build_app.sh
-
-# Run the app
 open build/BidiFix.app
-
-# Run all unit tests
-swift run BidiFixTestRunner
 ```
 
----
+The build creates an ad-hoc-signed app bundle at `build/BidiFix.app`. It does not write to `/Applications` or replace an installed copy. For a locally built copy, you may need to grant Accessibility permission again after rebuilding.
 
-## 🧪 Running Unit Tests
+A downloaded ZIP, when available under [Releases](../../releases), is a native macOS build rather than a browser demo. Public binaries are not Apple-notarized yet; building from source is the recommended option if macOS blocks a downloaded build.
+
+## How it works
+
+The standalone `BidiFixCore` library detects Arabic-heavy text on a line-by-line basis. For right-to-left lines it:
+
+1. Removes previously inserted isolate/mark controls.
+2. Identifies Latin text runs and common technical tokens.
+3. Wraps embedded left-to-right runs with LRI/PDI (`U+2066`, `U+2069`).
+4. Wraps the Arabic-dominant content with RLI/PDI (`U+2067`, `U+2069`).
+
+The SwiftUI application uses a native AppKit text view to display the result with the inferred base direction. Re-formatting the same text does not stack duplicate isolate marks.
+
+```
+Sources/
+  BidiFix/              Menu bar app, shortcuts, clipboard and preview
+  BidiFixCore/          Pure Swift formatting engine
+  BidiFixTestRunner/    Standalone regression checks
+Tests/BidiFixTests/     XCTest coverage
+Scripts/               Build and reproducible illustration tooling
+docs/                  Visual documentation
+```
+
+## Privacy and limitations
+
+BidiFix operates locally. Its Accessibility permission is used to capture your selection and paste the corrected text. Where direct selection access fails, BidiFix attempts a copy using the system clipboard and restores the previous clipboard contents on capture. Copying or replacing text intentionally updates the clipboard.
+
+The last text preview is kept only for the current app session; it is not saved to disk by BidiFix. Preferences such as keyboard shortcuts and font size are stored locally. Clipboard auto-formatting is optional and disabled by default.
+
+- Compatibility varies between applications; not every application supports selection capture or respects directional controls.
+- Replacement uses plain text. Rich formatting may be lost, so preview first when editing documents.
+- The formatter inserts invisible direction controls; avoid using its output as executable source code, identifiers or passwords.
+- Arabic detection and token matching are heuristic, not a full Markdown parser or a guarantee of correct layout for every language combination.
+- The initial release is focused on bidirectional alignment only.
+
+## Tests
 
 ```bash
 swift run BidiFixTestRunner
+swift test
 ```
-Tests pass 22/22 assertions across Arabic ratios, RTL detection, LRI isolate wrapping, Markdown bullets, inline code, URLs, numbers, and idempotency using the sample:
-`Claude Code: كامل في Claude Code ويدعم تبويب، ~/.gemini/config/hooks.json يقرآن نفس الملف`
+
+The checks cover base direction, English runs, paths, URLs, inline code, numbers, Markdown prefixes, empty input and idempotence.
+
+To regenerate the comparison image on macOS:
+
+```bash
+swiftc Sources/BidiFixCore/BidiFormatter.swift Scripts/render_demo.swift -o /tmp/bidifix-render-demo
+/tmp/bidifix-render-demo docs/before-after.png
+```
+
+## Project development
+
+See [CHANGELOG.md](CHANGELOG.md) for the real development history and [ROADMAP.md](ROADMAP.md) for the planned improvements. Bug reports and contributions are welcome, especially reproducible examples of bidirectional rendering problems. Please use synthetic text in reports; do not attach private clipboard contents.
+
+## License
+
+BidiFix is distributed under the [MIT License](LICENSE).
+
+Global shortcuts are provided by [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts). See [third-party notices](THIRD_PARTY_NOTICES.md).

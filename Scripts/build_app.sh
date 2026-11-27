@@ -8,8 +8,8 @@ if [[ "$(uname -s)" != Darwin ]]; then
 fi
 
 echo "Building BidiFix (release)..."
-swift build -c release
-BIN_DIR="$(swift build -c release --show-bin-path)"
+swift build -c release "$@"
+BIN_DIR="$(swift build -c release "$@" --show-bin-path)"
 APP_DIR="$PWD/build/BidiFix.app"
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"

@@ -30,9 +30,11 @@ BidiFix applies Unicode bidirectional isolate controls to mixed text and display
 - **Floating preview:** inspect corrected text with automatic direction detection and a manual RTL/LTR toggle.
 - **Direct correction:** replace selected editable text in place using a keyboard shortcut.
 - **Copy corrected text:** use the result in another application.
-- **Smart isolation:** wraps English phrases, paths, links, numbers and inline code in Unicode LTR isolates when processing Arabic-heavy lines.
-- **Basic Markdown structure:** preserves common list, heading and blockquote prefixes and line breaks.
-- **Menu bar utility:** stays out of the Dock, supports customizable global shortcuts, font size and optional clipboard auto-formatting.
+- **Smart isolation:** wraps English phrases, paths, links, numbers, email addresses, function calls and inline code in Unicode LTR isolates when processing Arabic-heavy lines.
+- **Basic Markdown structure:** preserves common list, heading and blockquote prefixes, line breaks (including CRLF), and fenced code blocks.
+- **Menu bar utility:** stays out of the Dock, supports customizable global shortcuts, font size, Arabic/English system-language UI, optional launch at login and optional clipboard auto-formatting.
+- **Strip direction marks:** remove invisible BiDi controls from the preview without rewriting its visible characters.
+- **Focused replacement:** aborts if the source app is no longer the paste target; offers a short-lived Undo action in the menu bar.
 - **Offline:** formatting is performed on your Mac, with no account or API key.
 
 ## Quick start
@@ -89,12 +91,12 @@ docs/                  Visual documentation
 
 ## Privacy and limitations
 
-BidiFix operates locally. Its Accessibility permission is used to capture your selection and paste the corrected text. Where direct selection access fails, BidiFix attempts a copy using the system clipboard and restores the previous clipboard contents on capture. Copying or replacing text intentionally updates the clipboard.
+BidiFix operates locally. Its Accessibility permission is used to capture your selection and paste the corrected text. Where direct selection access fails, BidiFix attempts a copy using the system clipboard and restores the previous clipboard contents on capture. Copying corrected text intentionally updates the clipboard. In-place replacement uses a temporary clipboard write and attempts to restore the previous contents; it skips replacement when a safe backup is unavailable. Backups are capped at 20 MB.
 
-The last text preview is kept only for the current app session; it is not saved to disk by BidiFix. Preferences such as keyboard shortcuts and font size are stored locally. Clipboard auto-formatting is optional and disabled by default.
+The last text preview is kept only for the current app session; it is not saved to disk by BidiFix. Preferences such as keyboard shortcuts and font size are stored locally. Clipboard auto-formatting is optional and disabled by default; it skips known terminals and IDEs, secure input, and text over 1 MB. Diagnostics contain version, OS and settings, not selection text or local file paths.
 
 - Compatibility varies between applications; not every application supports selection capture or respects directional controls.
-- Replacement uses plain text. Rich formatting may be lost, so preview first when editing documents.
+- Replacement uses plain text. Rich formatting may be lost, so preview first when editing documents. The 30-second menu bar Undo sends Command+Z to the source app; use it only before making additional edits.
 - The formatter inserts invisible direction controls; avoid using its output as executable source code, identifiers or passwords.
 - Arabic detection and token matching are heuristic, not a full Markdown parser or a guarantee of correct layout for every language combination.
 - The initial release is focused on bidirectional alignment only.
@@ -106,7 +108,7 @@ swift run BidiFixTestRunner
 swift test
 ```
 
-The checks cover base direction, English runs, paths, URLs, inline code, numbers, Markdown prefixes, empty input and idempotence.
+The checks cover base direction, English runs, paths, URLs, inline code, numbers, Markdown prefixes, empty input, email isolation, CRLF, function calls, fenced code blocks, stripping controls and idempotence. The standalone suite contains 37 passing assertions.
 
 To regenerate the comparison image on macOS:
 

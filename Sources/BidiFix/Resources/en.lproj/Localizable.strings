@@ -1,0 +1,70 @@
+/* BidiFix — English (development) */
+
+"Last text" = "Last text";
+"Show last fixed text in the floating window" = "Show last fixed text in the floating window";
+"Copy last fixed text" = "Copy last fixed text";
+"Clear last text" = "Clear last text";
+"Last text: (none yet)" = "Last text: (none yet)";
+"Undo last replacement" = "Undo last replacement";
+"Sends ⌘Z to the source app" = "Sends ⌘Z to the source app";
+"Open BidiFix Window..." = "Open BidiFix Window...";
+"Settings..." = "Settings...";
+"Check Accessibility Permission..." = "Check Accessibility Permission...";
+"Quit BidiFix" = "Quit BidiFix";
+
+"Floating Preview:" = "Floating Preview:";
+"Default: ⌃⌥B. Shows the floating alignment window near cursor." = "Default: ⌃⌥B. Shows the floating alignment window near cursor.";
+"Direct In-Place Fix:" = "Direct In-Place Fix:";
+"Default: ⌃⌥⇧B. Fixes and replaces text directly in the active app without opening the window." = "Default: ⌃⌥⇧B. Fixes and replaces text directly in the active app without opening the window.";
+"Keyboard Shortcuts" = "Keyboard Shortcuts";
+
+"Auto-fix copied mixed Arabic text" = "Auto-fix copied mixed Arabic text";
+"Automatically formats mixed Arabic/English text in your clipboard whenever you copy it. Terminals and IDEs are excluded." = "Automatically formats mixed Arabic/English text in your clipboard whenever you copy it. Terminals and IDEs are excluded.";
+"Clipboard" = "Clipboard";
+"Launch at Login" = "Launch at Login";
+"Startup" = "Startup";
+
+"Default Font Size:" = "Default Font Size:";
+"Font Size" = "Font Size";
+"Appearance" = "Appearance";
+
+"Accessibility Permission:" = "Accessibility Permission:";
+"Granted" = "Granted";
+"Open Settings" = "Open Settings";
+"Accessibility permission is required to read and replace selected text across other apps." = "Accessibility permission is required to read and replace selected text across other apps.";
+"Permissions" = "Permissions";
+
+"Diagnostics:" = "Diagnostics:";
+"Copy Diagnostics" = "Copy Diagnostics";
+"Copies version, macOS, permission and settings. Selected text is never included." = "Copies version, macOS, permission and settings. Selected text is never included.";
+"Troubleshooting" = "Troubleshooting";
+
+"BidiFix v0.1.0" = "BidiFix v0.1.0";
+"Fix unreadable mixed Arabic/English text instantly." = "Fix unreadable mixed Arabic/English text instantly.";
+"About" = "About";
+
+"Accessibility Permission Required" = "Accessibility Permission Required";
+"BidiFix cannot capture selected text without Accessibility permission.\n\nTip: If BidiFix is already in the list, remove it (-) and re-add it (+) so macOS recognizes the updated app." = "BidiFix cannot capture selected text without Accessibility permission.\n\nTip: If BidiFix is already in the list, remove it (-) and re-add it (+) so macOS recognizes the updated app.";
+"Open Accessibility Settings" = "Open Accessibility Settings";
+"No text selected" = "No text selected";
+"Select any mixed Arabic/English text in any application, then press ⌃⌥B." = "Select any mixed Arabic/English text in any application, then press ⌃⌥B.";
+"Paste from Clipboard" = "Paste from Clipboard";
+
+"Esc to close" = "Esc to close";
+"Replace in Place" = "Replace in Place";
+"Replaces the selected text directly in the active app (⌘+Enter)" = "Replaces the selected text directly in the active app (⌘+Enter)";
+"Open this panel from a selection with the shortcut to enable in-place replace" = "Open this panel from a selection with the shortcut to enable in-place replace";
+"Copy fixed text" = "Copy fixed text";
+"Copied!" = "Copied!";
+
+"Toggle between Right-to-Left and Left-to-Right alignment" = "Toggle between Right-to-Left and Left-to-Right alignment";
+"Strip" = "Strip";
+"Remove invisible BiDi controls from the text" = "Remove invisible BiDi controls from the text";
+"Decrease font size" = "Decrease font size";
+"Increase font size" = "Increase font size";
+"Close (Esc)" = "Close (Esc)";
+
+"BidiFix Settings" = "BidiFix Settings";
+
+"%lld words | %lld characters" = "%lld words | %lld characters";
+"%lld pt" = "%lld pt";

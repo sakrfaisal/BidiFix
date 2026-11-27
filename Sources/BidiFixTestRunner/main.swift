@@ -1,8 +1,8 @@
 import Foundation
 import BidiFixCore
 
-var passed = 0
-var failed = 0
+nonisolated(unsafe) var passed = 0
+nonisolated(unsafe) var failed = 0
 
 func assertTrue(_ condition: Bool, _ message: String) {
     if condition {
@@ -110,6 +110,52 @@ let forcedLTR = BidiFormatter.format(mixed, forcedDirection: .ltr)
 assertTrue(!forcedLTR.contains(BidiFormatter.RLI), "Forced LTR does not contain RLI")
 let forcedRTL = BidiFormatter.format(mixed, forcedDirection: .rtl)
 assertTrue(forcedRTL.contains(BidiFormatter.RLI), "Forced RTL contains RLI")
+
+// 11. Email stays one run
+print("\n[Test 11: Email]")
+let emailText = "راسل user@example.com الآن"
+let formattedEmail = BidiFormatter.format(emailText)
+let expectedEmail = "\(BidiFormatter.LRI)user@example.com\(BidiFormatter.PDI)"
+assertTrue(formattedEmail.contains(expectedEmail), "Email wrapped as a single LRI...PDI run")
+assertTrue(!formattedEmail.contains("\(BidiFormatter.LRI)user\(BidiFormatter.PDI)@"), "Email not split around @")
+
+// 12. CRLF
+print("\n[Test 12: CRLF]")
+let crlfText = "سطر عربي\r\nسطر ثانٍ"
+let formattedCRLF = BidiFormatter.format(crlfText)
+assertTrue(formattedCRLF.contains("\(BidiFormatter.PDI)\r\n"), "CRLF placed after closing PDI")
+assertTrue(!formattedCRLF.contains("\r\(BidiFormatter.PDI)"), "Carriage return not inside isolate")
+assertEqual(BidiFormatter.format(formattedCRLF), formattedCRLF, "CRLF formatting is idempotent")
+
+// 13. Function calls
+print("\n[Test 13: Function Calls]")
+let callText = "استدعِ foo(bar) الآن"
+let formattedCall = BidiFormatter.format(callText)
+assertTrue(formattedCall.contains("\(BidiFormatter.LRI)foo(bar)\(BidiFormatter.PDI)"), "Function call wrapped as one run")
+
+// 14. Idempotence of new edge cases
+print("\n[Test 14: Edge Case Idempotence]")
+for text in [emailText, callText, crlfText] {
+    let once = BidiFormatter.format(text)
+    assertEqual(BidiFormatter.format(once), once, "Idempotent: \(text)")
+}
+
+// 15. Fenced code blocks
+print("\n[Test 15: Fenced Code Blocks]")
+let fenceText = "```\nlet x = \"نص عربي\"\n```"
+assertEqual(BidiFormatter.format(fenceText), fenceText, "Fenced code unchanged")
+let mixedFence = "مقدمة\n```swift\nlet x = 1\n```\nنهاية"
+let formattedFence = BidiFormatter.format(mixedFence)
+assertTrue(formattedFence.contains("```swift\nlet x = 1\n```"), "Fence content intact")
+assertEqual(BidiFormatter.format(formattedFence), formattedFence, "Fence formatting idempotent")
+
+// 16. Strip BiDi controls
+print("\n[Test 16: Strip BiDi Controls]")
+let toStrip = BidiFormatter.format("نص عربي مع English")
+let stripped = BidiFormatter.cleanBiDiControls(toStrip)
+assertTrue(!stripped.contains(BidiFormatter.RLI), "RLI removed")
+assertTrue(!stripped.contains(BidiFormatter.LRI), "LRI removed")
+assertTrue(!stripped.contains(BidiFormatter.PDI), "PDI removed")
 
 print("\n========================================")
 print("Results: \(passed) passed, \(failed) failed")

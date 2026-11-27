@@ -1,0 +1,70 @@
+/* BidiFix — Arabic */
+
+"Last text" = "آخر نص";
+"Show last fixed text in the floating window" = "عرض آخر نص مصحح في النافذة العائمة";
+"Copy last fixed text" = "نسخ آخر نص مصحح";
+"Clear last text" = "مسح آخر نص";
+"Last text: (none yet)" = "آخر نص: (لا يوجد نص حديث)";
+"Undo last replacement" = "تراجع عن آخر استبدال";
+"Sends ⌘Z to the source app" = "يرسل ⌘Z إلى التطبيق المصدر";
+"Open BidiFix Window..." = "فتح نافذة BidiFix...";
+"Settings..." = "الإعدادات...";
+"Check Accessibility Permission..." = "التحقق من إذن الوصول...";
+"Quit BidiFix" = "إنهاء BidiFix";
+
+"Floating Preview:" = "المعاينة العائمة:";
+"Default: ⌃⌥B. Shows the floating alignment window near cursor." = "الافتراضي: ⌃⌥B. يعرض نافذة المحاذاة العائمة قرب المؤشر.";
+"Direct In-Place Fix:" = "الإصلاح المباشر في المكان:";
+"Default: ⌃⌥⇧B. Fixes and replaces text directly in the active app without opening the window." = "الافتراضي: ⌃⌥⇧B. يصلح النص ويستبدله مباشرة في التطبيق النشط دون فتح النافذة.";
+"Keyboard Shortcuts" = "اختصارات لوحة المفاتيح";
+
+"Auto-fix copied mixed Arabic text" = "إصلاح النص العربي المختلط المنسوخ تلقائيًا";
+"Automatically formats mixed Arabic/English text in your clipboard whenever you copy it. Terminals and IDEs are excluded." = "ينسّق النص العربي/الإنجليزي المختلط في الحافظة تلقائيًا عند نسخه. الطرفيات وبيئات التطوير مستثناة.";
+"Clipboard" = "الحافظة";
+"Launch at Login" = "التشغيل عند تسجيل الدخول";
+"Startup" = "بدء التشغيل";
+
+"Default Font Size:" = "حجم الخط الافتراضي:";
+"Font Size" = "حجم الخط";
+"Appearance" = "المظهر";
+
+"Accessibility Permission:" = "إذن الوصول:";
+"Granted" = "ممنوح";
+"Open Settings" = "فتح الإعدادات";
+"Accessibility permission is required to read and replace selected text across other apps." = "إذن الوصول مطلوب لقراءة النص المحدد واستبداله في التطبيقات الأخرى.";
+"Permissions" = "الأذونات";
+
+"Diagnostics:" = "التشخيص:";
+"Copy Diagnostics" = "نسخ التشخيص";
+"Copies version, macOS, permission and settings. Selected text is never included." = "ينسخ الإصدار ونظام macOS والإذن والإعدادات. لا يتضمن النص المحدد أبدًا.";
+"Troubleshooting" = "استكشاف الأخطاء";
+
+"BidiFix v0.1.0" = "BidiFix v0.1.0";
+"Fix unreadable mixed Arabic/English text instantly." = "أصلح النص العربي/الإنجليزي المختلط غير المقروء فورًا.";
+"About" = "حول";
+
+"Accessibility Permission Required" = "إذن الوصول مطلوب";
+"BidiFix cannot capture selected text without Accessibility permission.\n\nTip: If BidiFix is already in the list, remove it (-) and re-add it (+) so macOS recognizes the updated app." = "لا يستطيع BidiFix التقاط النص المحدد دون إذن الوصول.\n\nنصيحة: إذا كان BidiFix موجودًا في القائمة، احذفه (-) ثم أضفه (+) مجددًا حتى يتعرف macOS على النسخة المحدثة.";
+"Open Accessibility Settings" = "فتح إعدادات الوصول";
+"No text selected" = "لا يوجد نص محدد";
+"Select any mixed Arabic/English text in any application, then press ⌃⌥B." = "حدّد أي نص عربي/إنجليزي مختلط في أي تطبيق، ثم اضغط ⌃⌥B.";
+"Paste from Clipboard" = "لصق من الحافظة";
+
+"Esc to close" = "Esc للإغلاق";
+"Replace in Place" = "استبدال في المكان";
+"Replaces the selected text directly in the active app (⌘+Enter)" = "يستبدل النص المحدد مباشرة في التطبيق النشط (⌘+Enter)";
+"Open this panel from a selection with the shortcut to enable in-place replace" = "افتح هذه اللوحة من تحديد باستخدام الاختصار لتمكين الاستبدال في المكان";
+"Copy fixed text" = "نسخ النص المصحح";
+"Copied!" = "تم النسخ!";
+
+"Toggle between Right-to-Left and Left-to-Right alignment" = "التبديل بين المحاذاة من اليمين لليسار ومن اليسار لليمين";
+"Strip" = "إزالة";
+"Remove invisible BiDi controls from the text" = "إزالة محارف BiDi غير المرئية من النص";
+"Decrease font size" = "تصغير الخط";
+"Increase font size" = "تكبير الخط";
+"Close (Esc)" = "إغلاق (Esc)";
+
+"BidiFix Settings" = "إعدادات BidiFix";
+
+"%lld words | %lld characters" = "%lld كلمة | %lld حرف";
+"%lld pt" = "%lld نقطة";

@@ -13,8 +13,13 @@ Based on the earlier alignment-only version of BidiFix.
 - Changed the build script to package locally without modifying the installed application.
 - Kept the last text preview in memory instead of saving text to preferences.
 - Added automated build, regression and packaging checks.
+- Included the later alignment-only improvements: regex caching, email and function-call isolation, CRLF and fenced-code preservation, a direction-control strip action, localized UI, focus-guarded clipboard replacement, an undo shortcut, and limited clipboard monitoring.
+- Removed clipboard caching on disk and guarded against replacing oversized/unreadable clipboard payloads or a clipboard that changes while pasting.
+- Restored and verified the expanded alignment-only regression suite (37 assertions).
 
 ## Development before the public release
+
+- **2026-11-26:** Expanded the alignment engine and regression suite; improved clipboard handling, localization, settings and preview behavior. These alignment-only changes were recovered from the local working tree for the public release.
 
 - **2026-10-28:** Added automatic installation to the original development build script. Public packaging now builds without installing.
 - **2026-10-27:** Improved the preview's distinction between missing Accessibility permission and an empty selection.

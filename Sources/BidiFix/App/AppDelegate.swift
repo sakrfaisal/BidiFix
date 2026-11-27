@@ -1,46 +1,71 @@
 import AppKit
-import KeyboardShortcuts
+@preconcurrency import KeyboardShortcuts
 import BidiFixCore
 
+@MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate {
-    
+
     public func applicationDidFinishLaunching(_ notification: Notification) {
         // Ensure menu bar only / accessory mode (no Dock icon)
         NSApp.setActivationPolicy(.accessory)
-        
-        // Request Accessibility permission on first launch if not yet granted
-        let hasPromptedKey = "hasPromptedAccessibilityOnLaunch"
-        let hasPrompted = UserDefaults.standard.bool(forKey: hasPromptedKey)
-        if !AccessibilityManager.shared.checkStatus() && !hasPrompted {
-            UserDefaults.standard.set(true, forKey: hasPromptedKey)
+
+        // Touch the clipboard manager at launch so its auto-fix observer starts
+        // immediately when the user has enabled that setting. Previously the
+        // manager was first created inside a shortcut handler, which meant the
+        // auto-fix feature did nothing until the user pressed a shortcut.
+        _ = ClipboardManager.shared
+
+        // Request Accessibility permission on launch if it is not granted.
+        // Ad-hoc rebuilds change the code identity, so permission can be lost
+        // after every build; do not suppress this behind a one-time flag.
+        if !AccessibilityManager.shared.checkStatus() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+                // Documented string equivalent of kAXTrustedCheckOptionPrompt.
+                let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
                 _ = AXIsProcessTrustedWithOptions(options)
             }
         }
-        
+
         // Register global shortcut handlers
         setupGlobalShortcutListeners()
     }
-    
+
     private func setupGlobalShortcutListeners() {
         // Shortcut 1: Floating Preview Panel (default: ⌃⌥B)
         KeyboardShortcuts.onKeyUp(for: .fixBidi) {
-            Task {
-                let capturedText = await ClipboardManager.shared.captureSelectedText()
-                await MainActor.run {
-                    FloatingPanelController.shared.show(with: capturedText)
+            Task { @MainActor in
+                guard let capturedText = await ClipboardManager.shared.performExclusive({
+                    await ClipboardManager.shared.captureSelectedText()
+                }) else {
+                    return
                 }
+
+                FloatingPanelController.shared.show(with: capturedText, canReplaceInPlace: true)
             }
         }
-        
+
         // Shortcut 2: Direct In-Place Replacement (default: ⌃⌥⇧B)
         KeyboardShortcuts.onKeyUp(for: .fixBidiInPlace) {
-            Task {
-                let capturedText = await ClipboardManager.shared.captureSelectedText()
-                guard !capturedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-                let formatted = BidiFormatter.format(capturedText)
-                await ClipboardManager.shared.pasteText(formatted)
+            Task { @MainActor in
+                let sourceApp = NSWorkspace.shared.frontmostApplication
+                let targetPID = sourceApp?.processIdentifier
+
+                await ClipboardManager.shared.performExclusive {
+                    let capturedText = await ClipboardManager.shared.captureSelectedText()
+                    let trimmed = capturedText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !trimmed.isEmpty else { return }
+
+                    FloatingPanelController.shared.recordLastFixedText(capturedText)
+
+                    let formatted = BidiFormatter.format(capturedText)
+                    let didPaste = await ClipboardManager.shared.pasteText(
+                        formatted,
+                        targetProcessIdentifier: targetPID
+                    )
+                    if didPaste, let sourceApp {
+                        FloatingPanelController.shared.registerReplacement(app: sourceApp)
+                    }
+                }
             }
         }
     }

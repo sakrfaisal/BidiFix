@@ -11,9 +11,9 @@ BidiFix is a focused macOS bidirectional text utility. The following are planned
 
 ## Later
 
-- Better support for Markdown code blocks and additional bidirectional languages.
+- Expand handling of nested Markdown structures and additional bidirectional languages.
 - Improve multi-display popup positioning and keyboard navigation.
-- Localize the complete interface in English and Arabic.
+- Refine Arabic and English localization and cover remaining presentation edge cases.
 - Explore Developer ID signing and notarized release builds.
 
 Please open an issue with synthetic example text and the app in which the rendering problem occurs.

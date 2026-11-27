@@ -27,7 +27,7 @@ let package = Package(
                 "KeyboardShortcuts"
             ],
             path: "Sources/BidiFix",
-            exclude: ["Resources/Info.plist", "Resources/AppIcon.icns"]
+            exclude: ["Resources/Info.plist", "Resources/AppIcon.icns", "Resources/en.lproj", "Resources/ar.lproj"]
         ),
         .executableTarget(
             name: "BidiFixTestRunner",

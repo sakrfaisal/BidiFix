@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        run: swift build
+        run: swift build -Xswiftc -strict-concurrency=complete
       - name: Regression checks
         run: swift run BidiFixTestRunner
       - name: XCTest

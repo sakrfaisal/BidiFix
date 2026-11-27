@@ -1,59 +1,77 @@
 import SwiftUI
+import AppKit
 
 @main
+@MainActor
 struct BidiFixApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @ObservedObject private var controller = FloatingPanelController.shared
-    
+
     var body: some Scene {
         MenuBarExtra {
-            // 1. Last Fixed Text Section (خيار آخر نص)
+            // 1. Last Fixed Text Section
             if !controller.lastFixedText.isEmpty {
-                Section("آخر نص") {
+                Section("Last text") {
                     Button(action: {
                         controller.showLastText()
                     }) {
                         Label(controller.lastFixedTextPreview, systemImage: "clock.arrow.circlepath")
                     }
-                    .help("عرض آخر نص مصحح في النافذة العائمة")
-                    
+                    .help("Show last fixed text in the floating window")
+
                     Button(action: {
                         controller.copyLastText()
                     }) {
-                        Label("نسخ آخر نص مصحح", systemImage: "doc.on.doc")
+                        Label("Copy last fixed text", systemImage: "doc.on.doc")
+                    }
+
+                    Button(role: .destructive, action: {
+                        controller.clearLastText()
+                    }) {
+                        Label("Clear last text", systemImage: "trash")
                     }
                 }
-                
+
                 Divider()
             } else {
-                Text("آخر نص: (لا يوجد نص حديث)")
+                Text("Last text: (none yet)")
                     .foregroundColor(.secondary)
-                
+
                 Divider()
             }
-            
-            // 2. Open Window
-            Button("فتح نافذة BidiFix...") {
+
+            // 2. Undo last in-place replacement (short window only)
+            if controller.canUndo {
+                Button("Undo last replacement") {
+                    controller.undoLastReplacement()
+                }
+                .help("Sends ⌘Z to the source app")
+
+                Divider()
+            }
+
+            // 3. Open Window
+            Button("Open BidiFix Window...") {
                 controller.show(with: "")
             }
-            .keyboardShortcut("b", modifiers: [.control, .option])
-            
+
+
             Divider()
-            
-            // 3. Settings & Permissions
-            Button("الإعدادات (Settings)...") {
+
+            // 4. Settings & Permissions
+            Button("Settings...") {
                 SettingsWindowController.shared.show()
             }
             .keyboardShortcut(",", modifiers: .command)
-            
-            Button("التحقق من إذن الوصول (Accessibility)...") {
+
+            Button("Check Accessibility Permission...") {
                 AccessibilityManager.shared.openSystemSettings()
             }
-            
+
             Divider()
-            
-            // 4. Quit
-            Button("إنهاء BidiFix (Quit)") {
+
+            // 5. Quit
+            Button("Quit BidiFix") {
                 NSApplication.shared.terminate(nil)
             }
             .keyboardShortcut("q", modifiers: .command)

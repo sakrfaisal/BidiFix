@@ -3,6 +3,7 @@ import SwiftUI
 import BidiFixCore
 
 /// Custom NSHostingView that enables immediate first-click interaction on buttons and controls.
+@MainActor
 final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         return true
@@ -10,6 +11,7 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
 }
 
 /// Custom NSPanel configured to float above all windows and close on Esc or outside clicks.
+@MainActor
 final class FloatingBidiPanel: NSPanel {
     init(contentRect: NSRect) {
         super.init(
@@ -18,7 +20,7 @@ final class FloatingBidiPanel: NSPanel {
             backing: .buffered,
             defer: false
         )
-        
+
         self.level = .floating
         self.isFloatingPanel = true
         self.titleVisibility = .hidden
@@ -31,22 +33,22 @@ final class FloatingBidiPanel: NSPanel {
         self.animationBehavior = .utilityWindow
         self.hidesOnDeactivate = false
     }
-    
+
     override var canBecomeKey: Bool {
         return true
     }
-    
+
     override var canBecomeMain: Bool {
         return true
     }
-    
+
     override func cancelOperation(_ sender: Any?) {
-        FloatingPanelController.shared.hide()
+        FloatingPanelController.shared.hide(restoringFocus: true)
     }
-    
+
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53 { // ESC
-            FloatingPanelController.shared.hide()
+            FloatingPanelController.shared.hide(restoringFocus: true)
         } else if (event.keyCode == 36 || event.keyCode == 76) && event.modifierFlags.contains(.command) {
             // ⌘+Enter to Replace in Place
             FloatingPanelController.shared.replaceInPlace()
@@ -57,23 +59,34 @@ final class FloatingBidiPanel: NSPanel {
 }
 
 /// Controller responsible for managing the lifecycle, presentation, and positioning of the floating panel.
+@MainActor
 public final class FloatingPanelController: ObservableObject {
     public static let shared = FloatingPanelController()
-    
+
     private var panel: FloatingBidiPanel?
     private var outsideClickMonitor: Any?
     private var resignKeyObserver: Any?
-    
+    private var defaultsObserver: NSObjectProtocol?
+
     // Panel state observed by SwiftUI views
     @Published public var rawText: String = ""
     @Published public var formattedText: String = ""
     @Published public var direction: BidiFormatter.Direction = .rtl
     @Published public var fontSize: CGFloat = 16.0
     @Published public var copiedToast: Bool = false
-    
-    // Session-only last fixed text for the menu bar; never persist user content.
+
+    /// True only when the panel was opened from a live selection via the
+    /// shortcut, so Replace can safely target the source application.
+    @Published public private(set) var canReplaceInPlace: Bool = false
+    @Published public private(set) var canUndo: Bool = false
+
+    private var sourceApp: NSRunningApplication?
+    private var undoContext: (app: NSRunningApplication, expires: Date)?
+    private var undoTimerTask: Task<Void, Never>?
+
+    // Session-only last fixed text for the menu bar.
     @Published public var lastFixedText: String = ""
-    
+
     public var lastFixedTextPreview: String {
         let clean = lastFixedText.trimmingCharacters(in: .whitespacesAndNewlines)
         if clean.count > 32 {
@@ -81,31 +94,57 @@ public final class FloatingPanelController: ObservableObject {
         }
         return clean
     }
-    
+
     private init() {
-        if let savedSize = UserDefaults.standard.value(forKey: "bidiFontSize") as? CGFloat, savedSize >= 12 {
-            self.fontSize = savedSize
+        let savedSize = UserDefaults.standard.double(forKey: "bidiFontSize")
+        if savedSize >= 12 {
+            self.fontSize = CGFloat(min(36, savedSize))
+        }
+
+        // Keep the open panel in sync with the Settings slider.
+        defaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let size = UserDefaults.standard.double(forKey: "bidiFontSize")
+                guard size >= 12 else { return }
+                let clamped = CGFloat(min(36, size))
+                if clamped != self.fontSize {
+                    self.fontSize = clamped
+                }
+            }
         }
     }
-    
+
     // MARK: - Actions
-    
+
     public func toggleDirection() {
         let newDir: BidiFormatter.Direction = (direction == .rtl) ? .ltr : .rtl
         self.direction = newDir
         self.formattedText = BidiFormatter.format(rawText, forcedDirection: newDir)
     }
-    
+
+    /// Removes all Unicode BiDi isolate/mark controls from the visible text,
+    /// leaving plain text that can be copied into apps that mishandle isolates.
+    public func stripBiDiControls() {
+        let stripped = BidiFormatter.cleanBiDiControls(formattedText)
+        self.rawText = BidiFormatter.cleanBiDiControls(rawText)
+        self.formattedText = stripped
+    }
+
     public func increaseFontSize() {
         fontSize = min(36, fontSize + 2)
         UserDefaults.standard.set(fontSize, forKey: "bidiFontSize")
     }
-    
+
     public func decreaseFontSize() {
         fontSize = max(12, fontSize - 2)
         UserDefaults.standard.set(fontSize, forKey: "bidiFontSize")
     }
-    
+
     public func copyFixedText() {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
@@ -113,23 +152,83 @@ public final class FloatingPanelController: ObservableObject {
         withAnimation {
             copiedToast = true
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
             withAnimation {
                 self?.copiedToast = false
             }
         }
     }
-    
+
     /// Replaces the selected text directly in the active application and closes the panel.
     public func replaceInPlace() {
-        guard !formattedText.isEmpty else { return }
+        guard canReplaceInPlace, let app = sourceApp, !formattedText.isEmpty else {
+            NSSound.beep()
+            return
+        }
         let textToPaste = formattedText
-        hide()
-        Task {
-            await ClipboardManager.shared.pasteText(textToPaste)
+        let targetPID = app.processIdentifier
+
+        hide(restoringFocus: false)
+
+        Task { @MainActor in
+            app.activate(options: [.activateIgnoringOtherApps])
+            try? await Task.sleep(nanoseconds: 80_000_000)
+
+            let didPaste = await ClipboardManager.shared.performExclusive {
+                await ClipboardManager.shared.pasteText(textToPaste, targetProcessIdentifier: targetPID)
+            } ?? false
+
+            if didPaste {
+                registerReplacement(app: app)
+            } else {
+                NSSound.beep()
+            }
         }
     }
-    
+
+    /// Enables the menu-bar undo entry for a short window after a successful
+    /// in-place replacement.
+    public func registerReplacement(app: NSRunningApplication) {
+        undoContext = (app, Date().addingTimeInterval(30))
+        canUndo = true
+
+        undoTimerTask?.cancel()
+        undoTimerTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.undoContext = nil
+            self?.canUndo = false
+        }
+    }
+
+    /// Sends Command+Z to the source application to undo the last replacement.
+    /// Only valid for a short window so it cannot roll back unrelated edits.
+    public func undoLastReplacement() {
+        guard let context = undoContext, context.expires > Date() else {
+            undoContext = nil
+            canUndo = false
+            return
+        }
+        undoContext = nil
+        canUndo = false
+        undoTimerTask?.cancel()
+
+        let app = context.app
+        let targetPID = app.processIdentifier
+        Task { @MainActor in
+            app.activate(options: [.activateIgnoringOtherApps])
+            try? await Task.sleep(nanoseconds: 80_000_000)
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == targetPID else {
+                NSSound.beep()
+                return
+            }
+            await ClipboardManager.shared.performExclusive {
+                await ClipboardManager.shared.sendUndo()
+            }
+        }
+    }
+
     /// Pastes and formats text currently stored in the clipboard.
     public func pasteFromClipboard() {
         if let str = NSPasteboard.general.string(forType: .string), !str.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -137,16 +236,18 @@ public final class FloatingPanelController: ObservableObject {
             let detected = BidiFormatter.detectBaseDirection(str)
             self.direction = detected
             self.formattedText = BidiFormatter.format(str)
+            self.canReplaceInPlace = false
+            self.sourceApp = nil
             saveAsLastFixedText(str)
         }
     }
-    
+
     /// Shows the last fixed text in the floating window.
     public func showLastText() {
         guard !lastFixedText.isEmpty else { return }
         show(with: lastFixedText)
     }
-    
+
     /// Copies the last fixed text directly to the clipboard.
     public func copyLastText() {
         guard !lastFixedText.isEmpty else { return }
@@ -155,116 +256,109 @@ public final class FloatingPanelController: ObservableObject {
         pasteboard.clearContents()
         pasteboard.setString(formatted, forType: .string)
     }
-    
+
     private func saveAsLastFixedText(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        // Do not let the convenience cache grow without bound.
+        guard trimmed.count <= 50_000 else { return }
         self.lastFixedText = trimmed
     }
-    
-    // MARK: - Presentation
-    
-    /// Displays the panel near the current mouse cursor with the given text.
-    public func show(with text: String) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            self.rawText = text
-            let detected = BidiFormatter.detectBaseDirection(text)
-            self.direction = detected
-            self.formattedText = BidiFormatter.format(text)
-            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                self.saveAsLastFixedText(text)
-            }
-            self.setupAndDisplayPanel()
-        }
+
+    /// Clears the session-only cached last text.
+    public func clearLastText() {
+        lastFixedText = ""
     }
-    
+
+    /// Records the most recent raw text from the direct in-place shortcut, so
+    /// the menu bar "last text" entry is also updated outside the panel flow.
+    public func recordLastFixedText(_ text: String) {
+        saveAsLastFixedText(text)
+    }
+
+    // MARK: - Presentation
+
+    /// Displays the panel near the current mouse cursor with the given text.
+    /// - Parameter canReplaceInPlace: Pass `true` only when the text came from a
+    ///   live selection in the current frontmost app.
+    public func show(with text: String, canReplaceInPlace: Bool = false) {
+        // Refresh permission state before deciding what the panel should show.
+        _ = AccessibilityManager.shared.checkStatus()
+
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        self.sourceApp = canReplaceInPlace ? frontmost : nil
+        self.canReplaceInPlace = canReplaceInPlace && frontmost != nil
+
+        self.rawText = text
+        let detected = BidiFormatter.detectBaseDirection(text)
+        self.direction = detected
+        self.formattedText = BidiFormatter.format(text)
+        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            self.saveAsLastFixedText(text)
+        }
+        self.setupAndDisplayPanel()
+    }
+
     private func setupAndDisplayPanel() {
         if panel == nil {
             let initialRect = NSRect(x: 0, y: 0, width: 500, height: 280)
             let newPanel = FloatingBidiPanel(contentRect: initialRect)
-            
+
             let contentView = FloatingPanelView(controller: self)
             let hostingView = FirstMouseHostingView(rootView: contentView)
             newPanel.contentView = hostingView
             self.panel = newPanel
-            
+
             // Listen for window resign key to close on click outside
             self.resignKeyObserver = NotificationCenter.default.addObserver(
                 forName: NSWindow.didResignKeyNotification,
                 object: newPanel,
                 queue: .main
             ) { [weak self] _ in
-                self?.hide()
+                Task { @MainActor [weak self] in
+                    self?.hide()
+                }
             }
         }
-        
+
         guard let panel = self.panel else { return }
-        
+
         // Position near mouse cursor
-        positionNearCursor(panel: panel)
-        
+        PanelPlacement.nearCursor(panel)
+
         // Show panel and activate
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        
+
         // Monitor global outside clicks
         startMonitoringOutsideClicks()
     }
-    
+
     /// Hides the floating panel and tears down event monitors.
-    public func hide() {
+    /// - Parameter restoringFocus: Reactivate the app the text was captured from.
+    ///   Use it for Esc, never for outside clicks (that would steal focus back).
+    public func hide(restoringFocus: Bool = false) {
         stopMonitoringOutsideClicks()
         panel?.orderOut(nil)
+
+        if restoringFocus, let app = sourceApp, !app.isActive {
+            app.activate(options: [.activateIgnoringOtherApps])
+        }
     }
-    
-    private func positionNearCursor(panel: NSPanel) {
-        let mouse = NSEvent.mouseLocation
-        let panelSize = panel.frame.size
-        
-        let targetScreen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
-            ?? NSScreen.main
-            ?? NSScreen.screens.first
-        
-        guard let screen = targetScreen else {
-            panel.center()
-            return
-        }
-        
-        let visibleFrame = screen.visibleFrame
-        
-        var originX = mouse.x + 12
-        var originY = mouse.y - panelSize.height - 12
-        
-        if originX + panelSize.width > visibleFrame.maxX {
-            originX = mouse.x - panelSize.width - 12
-        }
-        if originX < visibleFrame.minX {
-            originX = visibleFrame.minX + 10
-        }
-        if originY < visibleFrame.minY {
-            originY = mouse.y + 12
-        }
-        if originY + panelSize.height > visibleFrame.maxY {
-            originY = visibleFrame.maxY - panelSize.height - 10
-        }
-        
-        panel.setFrameOrigin(NSPoint(x: originX, y: originY))
-    }
-    
+
     private func startMonitoringOutsideClicks() {
         stopMonitoringOutsideClicks()
-        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-            guard let self = self, let panel = self.panel, panel.isVisible else { return }
-            let clickLocation = NSEvent.mouseLocation
-            if !panel.frame.contains(clickLocation) {
-                DispatchQueue.main.async {
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self = self, let panel = self.panel, panel.isVisible else { return }
+                let clickLocation = NSEvent.mouseLocation
+                if !panel.frame.contains(clickLocation) {
                     self.hide()
                 }
             }
         }
     }
-    
+
     private func stopMonitoringOutsideClicks() {
         if let monitor = outsideClickMonitor {
             NSEvent.removeMonitor(monitor)

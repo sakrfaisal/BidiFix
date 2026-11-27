@@ -1,7 +1,25 @@
+# macOS / Xcode / SwiftPM
 .DS_Store
 .build/
 build/
 DerivedData/
+.swiftpm/
 *.xcuserstate
-project.xcworkspace/xcuserdata/
-*.xcuserdatad
+*.xcuserdatad/
+xcuserdata/
+
+# Local configuration / credentials
+.env
+.env.*
+*.pem
+*.p12
+*.key
+*.mobileprovision
+*.xcconfig.local
+
+# Packaged artifacts, logs and editor files
+*.zip
+*.dmg
+*.app/
+*.log
+*.swp

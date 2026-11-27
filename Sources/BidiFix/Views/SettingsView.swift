@@ -88,7 +88,7 @@ public struct SettingsView: View {
             
             Section {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("BidiFix v1.1.0")
+                    Text("BidiFix v0.1.0")
                         .font(.system(size: 12, weight: .semibold))
                     Text("Fix unreadable mixed Arabic/English text instantly.")
                         .font(.caption)

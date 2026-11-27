@@ -71,7 +71,7 @@ public final class FloatingPanelController: ObservableObject {
     @Published public var fontSize: CGFloat = 16.0
     @Published public var copiedToast: Bool = false
     
-    // Persisted last fixed text for the Menu Bar
+    // Session-only last fixed text for the menu bar; never persist user content.
     @Published public var lastFixedText: String = ""
     
     public var lastFixedTextPreview: String {
@@ -85,9 +85,6 @@ public final class FloatingPanelController: ObservableObject {
     private init() {
         if let savedSize = UserDefaults.standard.value(forKey: "bidiFontSize") as? CGFloat, savedSize >= 12 {
             self.fontSize = savedSize
-        }
-        if let savedText = UserDefaults.standard.string(forKey: "bidiLastFixedText") {
-            self.lastFixedText = savedText
         }
     }
     
@@ -163,7 +160,6 @@ public final class FloatingPanelController: ObservableObject {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         self.lastFixedText = trimmed
-        UserDefaults.standard.set(trimmed, forKey: "bidiLastFixedText")
     }
     
     // MARK: - Presentation

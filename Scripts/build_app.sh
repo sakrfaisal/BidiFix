@@ -1,44 +1,30 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$DIR"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+if [[ "$(uname -s)" != Darwin ]]; then
+    echo "BidiFix requires macOS." >&2
+    exit 1
+fi
 
-echo "Building BidiFix (Release)..."
+echo "Building BidiFix (release)..."
 swift build -c release
-
-APP_DIR="$DIR/build/BidiFix.app"
+BIN_DIR="$(swift build -c release --show-bin-path)"
+APP_DIR="$PWD/build/BidiFix.app"
 rm -rf "$APP_DIR"
-mkdir -p "$APP_DIR/Contents/MacOS"
-mkdir -p "$APP_DIR/Contents/Resources"
+mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
-cp "$DIR/.build/release/BidiFix" "$APP_DIR/Contents/MacOS/BidiFix"
-cp "$DIR/Sources/BidiFix/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
-
-if [ -f "$DIR/Sources/BidiFix/Resources/AppIcon.icns" ]; then
-    cp "$DIR/Sources/BidiFix/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
+cp "$BIN_DIR/BidiFix" "$APP_DIR/Contents/MacOS/BidiFix"
+cp Sources/BidiFix/Resources/Info.plist "$APP_DIR/Contents/Info.plist"
+cp Sources/BidiFix/Resources/AppIcon.icns "$APP_DIR/Contents/Resources/AppIcon.icns"
+if [[ -d "$BIN_DIR/KeyboardShortcuts_KeyboardShortcuts.bundle" ]]; then
+    cp -R "$BIN_DIR/KeyboardShortcuts_KeyboardShortcuts.bundle" "$APP_DIR/Contents/Resources/"
 fi
+cp LICENSE "$APP_DIR/Contents/Resources/LICENSE.txt"
+cp THIRD_PARTY_NOTICES.md "$APP_DIR/Contents/Resources/THIRD_PARTY_NOTICES.md"
 
-if [ -d "$DIR/.build/release/KeyboardShortcuts_KeyboardShortcuts.bundle" ]; then
-    cp -R "$DIR/.build/release/KeyboardShortcuts_KeyboardShortcuts.bundle" "$APP_DIR/Contents/Resources/"
-fi
-
-echo "Signing BidiFix.app (ad-hoc)..."
+# Ad-hoc signing is for local testing, not notarized distribution.
 codesign --force --deep --sign - "$APP_DIR"
-
-# Touch bundle so macOS Finder immediately reloads the icon cache
-touch "$APP_DIR"
-
-# Install to /Applications if writable
-if [ -d "/Applications" ] && [ -w "/Applications" ]; then
-    echo "Installing to /Applications/BidiFix.app..."
-    rm -rf "/Applications/BidiFix.app"
-    cp -R "$APP_DIR" "/Applications/"
-    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/BidiFix.app 2>/dev/null || true
-    touch /Applications/BidiFix.app
-    echo "✅ Installed to /Applications/BidiFix.app"
-fi
-
-echo "✅ Successfully built and packaged: $APP_DIR"
-echo "You can launch it with: open \"$APP_DIR\""
-chmod +x Scripts/build_app.sh
+codesign --verify --deep --strict "$APP_DIR"
+echo "Built: $APP_DIR"
+echo "Launch with: open build/BidiFix.app"

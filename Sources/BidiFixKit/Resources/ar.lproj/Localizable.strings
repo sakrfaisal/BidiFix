@@ -7,10 +7,10 @@
 "Last text: (none yet)" = "آخر نص: (لا يوجد نص حديث)";
 "Undo last replacement" = "تراجع عن آخر استبدال";
 "Sends ⌘Z to the source app" = "يرسل ⌘Z إلى التطبيق المصدر";
-"Open BidiFix Window..." = "فتح نافذة BidiFix...";
+"Open %@ Window..." = "فتح نافذة %@...";
 "Settings..." = "الإعدادات...";
 "Check Accessibility Permission..." = "التحقق من إذن الوصول...";
-"Quit BidiFix" = "إنهاء BidiFix";
+"Quit %@" = "إنهاء %@";
 
 "Floating Preview:" = "المعاينة العائمة:";
 "Default: ⌃⌥B. Shows the floating alignment window near cursor." = "الافتراضي: ⌃⌥B. يعرض نافذة المحاذاة العائمة قرب المؤشر.";
@@ -39,12 +39,13 @@
 "Copies version, macOS, permission and settings. Selected text is never included." = "ينسخ الإصدار ونظام macOS والإذن والإعدادات. لا يتضمن النص المحدد أبدًا.";
 "Troubleshooting" = "استكشاف الأخطاء";
 
-"BidiFix v0.1.0" = "BidiFix v0.1.0";
 "Fix unreadable mixed Arabic/English text instantly." = "أصلح النص العربي/الإنجليزي المختلط غير المقروء فورًا.";
+"Alignment only" = "إصلاح المحاذاة فقط";
+"Alignment + Writing Assistant" = "إصلاح المحاذاة + مساعد الكتابة";
 "About" = "حول";
 
 "Accessibility Permission Required" = "إذن الوصول مطلوب";
-"BidiFix cannot capture selected text without Accessibility permission.\n\nTip: If BidiFix is already in the list, remove it (-) and re-add it (+) so macOS recognizes the updated app." = "لا يستطيع BidiFix التقاط النص المحدد دون إذن الوصول.\n\nنصيحة: إذا كان BidiFix موجودًا في القائمة، احذفه (-) ثم أضفه (+) مجددًا حتى يتعرف macOS على النسخة المحدثة.";
+"%@ cannot capture selected text without Accessibility permission.\n\nTip: If %@ is already in the list, remove it (-) and re-add it (+) so macOS recognizes the updated app." = "لا يستطيع %@ التقاط النص المحدد دون إذن الوصول.\n\nنصيحة: إذا كان %@ موجودًا في القائمة، احذفه (-) ثم أضفه (+) مجددًا حتى يتعرف macOS على النسخة المحدثة.";
 "Open Accessibility Settings" = "فتح إعدادات الوصول";
 "No text selected" = "لا يوجد نص محدد";
 "Select any mixed Arabic/English text in any application, then press ⌃⌥B." = "حدّد أي نص عربي/إنجليزي مختلط في أي تطبيق، ثم اضغط ⌃⌥B.";
@@ -64,7 +65,48 @@
 "Increase font size" = "تكبير الخط";
 "Close (Esc)" = "إغلاق (Esc)";
 
-"BidiFix Settings" = "إعدادات BidiFix";
+"%@ Settings" = "إعدادات %@";
 
 "%lld words | %lld characters" = "%lld كلمة | %lld حرف";
 "%lld pt" = "%lld نقطة";
+
+/* Writing Assistant */
+"Writing Assistant" = "مساعد الكتابة";
+"Writing Assistant..." = "مساعد الكتابة...";
+"Writing Assistant:" = "مساعد الكتابة:";
+"Default: ⌃⌥A. Rewrites, shortens, or lengthens the selected text with Gemini." = "الافتراضي: ⌃⌥A. يعيد صياغة النص المحدد أو يقصّره أو يطيله باستخدام Gemini.";
+"Open the writing assistant for the clipboard text (or select text and press ⌃⌥A)" = "يفتح مساعد الكتابة لنص الحافظة (أو حدّد نصًا واضغط ⌃⌥A)";
+"Gemini API key" = "مفتاح Gemini API";
+"Save" = "حفظ";
+"Remove" = "إزالة";
+"API key saved in Keychain" = "المفتاح محفوظ في سلسلة المفاتيح";
+"No API key saved" = "لا يوجد مفتاح محفوظ";
+"Get a free key" = "احصل على مفتاح مجاني";
+"Model:" = "الطراز:";
+"The key is stored in the macOS Keychain. Free-tier requests may be used by Google to improve its products." = "يُحفظ المفتاح في سلسلة مفاتيح macOS. قد تستخدم Google طلبات الطبقة المجانية لتحسين منتجاتها.";
+"Could not save the API key to Keychain." = "تعذر حفظ المفتاح في سلسلة المفاتيح.";
+"Action" = "الإجراء";
+"Rewrite" = "إعادة صياغة";
+"Shorten" = "تقصير";
+"Lengthen" = "إطالة";
+"Tone" = "النبرة";
+"Neutral" = "محايدة";
+"Formal" = "رسمية";
+"Friendly" = "ودّية";
+"Generate" = "توليد";
+"Regenerate" = "إعادة التوليد";
+"Writing..." = "جارٍ الكتابة...";
+"Original" = "الأصل";
+"Result" = "النتيجة";
+"The result will appear here." = "ستظهر النتيجة هنا.";
+"Select any text in any application, then press ⌃⌥A." = "حدّد أي نص في أي تطبيق، ثم اضغط ⌃⌥A.";
+"⌘↵ to generate" = "⌘↵ للتوليد";
+"Copy result" = "نسخ النتيجة";
+"Replaces the selected text directly in the active app" = "يستبدل النص المحدد مباشرة في التطبيق النشط";
+"Add your Gemini API key in Settings to use the writing assistant." = "أضف مفتاح Gemini API من الإعدادات لاستخدام مساعد الكتابة.";
+"The model name in Settings is invalid." = "اسم الطراز في الإعدادات غير صالح.";
+"The selected text is too long (limit 20,000 characters)." = "النص المحدد طويل جدًا (الحد 20,000 حرف).";
+"Gemini rate limit reached. Wait a moment and try again." = "تم بلوغ حد طلبات Gemini. انتظر قليلًا ثم حاول مجددًا.";
+"The request failed. Check your API key and model name." = "فشل الطلب. تحقق من مفتاح API واسم الطراز.";
+"Gemini returned an empty response. Try again." = "أعاد Gemini استجابة فارغة. حاول مجددًا.";
+"Could not reach Gemini. Check your connection and try again." = "تعذر الوصول إلى Gemini. تحقق من الاتصال وحاول مجددًا.";

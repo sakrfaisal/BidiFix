@@ -12,8 +12,21 @@ public struct SettingsView: View {
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var launchAtLoginError: String?
 
-    public init() {}
+    /// The writing-assistant app installs these closures at launch. The
+    /// alignment-only app leaves them nil, so `BidiFixKit` stays free of any
+    /// dependency on `BidiFixAI`.
+    public static var assistantShortcutRow: (() -> AnyView)?
+    public static var assistantSettingsSection: (() -> AnyView)?
+    public static var assistantDiagnosticsSummary: (() -> String)?
 
+    /// The writing assistant adds a full Gemini section, so the window is taller
+    /// when that section is injected.
+    static var preferredHeight: CGFloat {
+        assistantSettingsSection == nil ? 500 : 620
+    }
+
+    public init() {}
+    
     public var body: some View {
         Form {
             Section {
@@ -25,10 +38,10 @@ public struct SettingsView: View {
                 Text("Default: ⌃⌥B. Shows the floating alignment window near cursor.")
                     .font(.caption)
                     .foregroundColor(.secondary)
-
+                
                 Divider()
                     .padding(.vertical, 2)
-
+                
                 HStack {
                     Text("Direct In-Place Fix:")
                     Spacer()
@@ -38,10 +51,20 @@ public struct SettingsView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
 
+                if let assistantShortcutRow = Self.assistantShortcutRow {
+                    Divider()
+                        .padding(.vertical, 2)
+
+                    assistantShortcutRow()
+                }
             } header: {
                 Text("Keyboard Shortcuts")
             }
 
+            if let assistantSettingsSection = Self.assistantSettingsSection {
+                assistantSettingsSection()
+            }
+            
             Section {
                 Toggle("Auto-fix copied mixed Arabic text", isOn: $autoFixClipboardEnabled)
                 Text("Automatically formats mixed Arabic/English text in your clipboard whenever you copy it. Terminals and IDEs are excluded.")
@@ -50,7 +73,7 @@ public struct SettingsView: View {
             } header: {
                 Text("Clipboard")
             }
-
+            
             Section {
                 Toggle("Launch at Login", isOn: Binding(
                     get: { launchAtLogin },
@@ -77,7 +100,7 @@ public struct SettingsView: View {
             } header: {
                 Text("Startup")
             }
-
+            
             Section {
                 HStack {
                     Text("Default Font Size:")
@@ -93,7 +116,7 @@ public struct SettingsView: View {
             } header: {
                 Text("Appearance")
             }
-
+            
             Section {
                 HStack {
                     Text("Accessibility Permission:")
@@ -111,14 +134,14 @@ public struct SettingsView: View {
                         }
                     }
                 }
-
+                
                 Text("Accessibility permission is required to read and replace selected text across other apps.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             } header: {
                 Text("Permissions")
             }
-
+            
             Section {
                 HStack {
                     Text("Diagnostics:")
@@ -133,13 +156,16 @@ public struct SettingsView: View {
             } header: {
                 Text("Troubleshooting")
             }
-
+            
             Section {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("BidiFix v0.1.0")
+                    Text("\(AppInfo.displayName) v\(AppInfo.version)")
                         .font(.system(size: 12, weight: .semibold))
                     Text("Fix unreadable mixed Arabic/English text instantly.")
                         .font(.caption)
+                        .foregroundColor(.secondary)
+                    Text(AppInfo.variantDescription)
+                        .font(.caption2)
                         .foregroundColor(.secondary)
                 }
             } header: {
@@ -147,7 +173,7 @@ public struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 500, height: 550)
+        .frame(width: 500, height: Self.preferredHeight)
         .onAppear {
             accessibilityManager.checkStatus()
             launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -166,13 +192,19 @@ public struct SettingsView: View {
         let permission = accessibilityManager.isTrusted ? "granted" : "denied"
         let autoFix = autoFixClipboardEnabled ? "on" : "off"
 
-        let report = """
-        BidiFix \(version) (\(build))
+        var report = """
+        \(AppInfo.displayName) \(version) (\(build))
+        Variant: \(AppInfo.variantDescription)
         macOS: \(os)
+        App: \(Bundle.main.bundlePath)
         Accessibility: \(permission)
         Auto-fix clipboard: \(autoFix)
         Font size: \(Int(defaultFontSize)) pt
         """
+
+        if let assistantDiagnosticsSummary = Self.assistantDiagnosticsSummary {
+            report += "\n" + assistantDiagnosticsSummary()
+        }
 
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()

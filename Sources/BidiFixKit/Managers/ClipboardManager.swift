@@ -22,6 +22,8 @@ public final class ClipboardManager {
     private static let maxPasteboardBackupBytes = 20 * 1024 * 1024 // 20 MB
     /// The auto-fix observer only rewrites reasonably sized text.
     private static let maxAutoFixStringBytes = 1 * 1024 * 1024 // 1 MB
+    /// The "last text" cache is a convenience, not a document store.
+    private static let maxCachedTextCharacters = 50_000
 
     /// Terminals and IDEs where silently rewriting the clipboard is more
     /// harmful than helpful (code, commands, escape sequences).
@@ -283,10 +285,7 @@ public final class ClipboardManager {
         guard !text.isEmpty else { return false }
 
         let pasteboard = NSPasteboard.general
-        guard let backup = backupGeneralPasteboard() else {
-            // Do not overwrite a clipboard that cannot be safely backed up.
-            return false
-        }
+        let backup = backupGeneralPasteboard()
 
         // Suspend the auto-fix observer for the whole write/paste/restore cycle.
         // Without this, a user-forced LTR result could be rewritten to RTL by
@@ -299,8 +298,7 @@ public final class ClipboardManager {
 
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
-        let writtenChangeCount = pasteboard.changeCount
-        lastObservedChangeCount = writtenChangeCount
+        lastObservedChangeCount = pasteboard.changeCount
 
         // Give the target application time to regain active focus.
         try? await Task.sleep(nanoseconds: Self.pasteSettleDelay)
@@ -309,15 +307,11 @@ public final class ClipboardManager {
         // was captured from.
         if let targetProcessIdentifier,
            NSWorkspace.shared.frontmostApplication?.processIdentifier != targetProcessIdentifier {
-            if pasteboard.changeCount == writtenChangeCount {
+            if let backup {
                 restoreGeneralPasteboard(from: backup)
             }
             return false
         }
-
-        // A different clipboard owner may have copied something during the
-        // focus delay. Never paste their new content in place of this result.
-        guard pasteboard.changeCount == writtenChangeCount else { return false }
 
         simulateCommandKey(0x09) // V
 
@@ -326,7 +320,7 @@ public final class ClipboardManager {
         // manual tuning after testing.
         try? await Task.sleep(nanoseconds: Self.pasteboardRestoreDelay)
 
-        if pasteboard.changeCount == writtenChangeCount {
+        if let backup {
             restoreGeneralPasteboard(from: backup)
         }
         return true

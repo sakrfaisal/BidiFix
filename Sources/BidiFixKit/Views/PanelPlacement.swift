@@ -3,8 +3,8 @@ import AppKit
 /// Shared placement logic for the floating panels: near the cursor, fully
 /// inside the visible frame of the screen under the mouse.
 @MainActor
-enum PanelPlacement {
-    static func nearCursor(_ panel: NSPanel) {
+public enum PanelPlacement {
+    public static func nearCursor(_ panel: NSPanel) {
         let mouse = NSEvent.mouseLocation
         let panelSize = panel.frame.size
 

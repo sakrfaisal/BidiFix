@@ -7,10 +7,10 @@
 "Last text: (none yet)" = "Last text: (none yet)";
 "Undo last replacement" = "Undo last replacement";
 "Sends ⌘Z to the source app" = "Sends ⌘Z to the source app";
-"Open BidiFix Window..." = "Open BidiFix Window...";
+"Open %@ Window..." = "Open %@ Window...";
 "Settings..." = "Settings...";
 "Check Accessibility Permission..." = "Check Accessibility Permission...";
-"Quit BidiFix" = "Quit BidiFix";
+"Quit %@" = "Quit %@";
 
 "Floating Preview:" = "Floating Preview:";
 "Default: ⌃⌥B. Shows the floating alignment window near cursor." = "Default: ⌃⌥B. Shows the floating alignment window near cursor.";
@@ -39,12 +39,13 @@
 "Copies version, macOS, permission and settings. Selected text is never included." = "Copies version, macOS, permission and settings. Selected text is never included.";
 "Troubleshooting" = "Troubleshooting";
 
-"BidiFix v0.1.0" = "BidiFix v0.1.0";
 "Fix unreadable mixed Arabic/English text instantly." = "Fix unreadable mixed Arabic/English text instantly.";
+"Alignment only" = "Alignment only";
+"Alignment + Writing Assistant" = "Alignment + Writing Assistant";
 "About" = "About";
 
 "Accessibility Permission Required" = "Accessibility Permission Required";
-"BidiFix cannot capture selected text without Accessibility permission.\n\nTip: If BidiFix is already in the list, remove it (-) and re-add it (+) so macOS recognizes the updated app." = "BidiFix cannot capture selected text without Accessibility permission.\n\nTip: If BidiFix is already in the list, remove it (-) and re-add it (+) so macOS recognizes the updated app.";
+"%@ cannot capture selected text without Accessibility permission.\n\nTip: If %@ is already in the list, remove it (-) and re-add it (+) so macOS recognizes the updated app." = "%@ cannot capture selected text without Accessibility permission.\n\nTip: If %@ is already in the list, remove it (-) and re-add it (+) so macOS recognizes the updated app.";
 "Open Accessibility Settings" = "Open Accessibility Settings";
 "No text selected" = "No text selected";
 "Select any mixed Arabic/English text in any application, then press ⌃⌥B." = "Select any mixed Arabic/English text in any application, then press ⌃⌥B.";
@@ -64,7 +65,48 @@
 "Increase font size" = "Increase font size";
 "Close (Esc)" = "Close (Esc)";
 
-"BidiFix Settings" = "BidiFix Settings";
+"%@ Settings" = "%@ Settings";
 
 "%lld words | %lld characters" = "%lld words | %lld characters";
 "%lld pt" = "%lld pt";
+
+/* Writing Assistant */
+"Writing Assistant" = "Writing Assistant";
+"Writing Assistant..." = "Writing Assistant...";
+"Writing Assistant:" = "Writing Assistant:";
+"Default: ⌃⌥A. Rewrites, shortens, or lengthens the selected text with Gemini." = "Default: ⌃⌥A. Rewrites, shortens, or lengthens the selected text with Gemini.";
+"Open the writing assistant for the clipboard text (or select text and press ⌃⌥A)" = "Open the writing assistant for the clipboard text (or select text and press ⌃⌥A)";
+"Gemini API key" = "Gemini API key";
+"Save" = "Save";
+"Remove" = "Remove";
+"API key saved in Keychain" = "API key saved in Keychain";
+"No API key saved" = "No API key saved";
+"Get a free key" = "Get a free key";
+"Model:" = "Model:";
+"The key is stored in the macOS Keychain. Free-tier requests may be used by Google to improve its products." = "The key is stored in the macOS Keychain. Free-tier requests may be used by Google to improve its products.";
+"Could not save the API key to Keychain." = "Could not save the API key to Keychain.";
+"Action" = "Action";
+"Rewrite" = "Rewrite";
+"Shorten" = "Shorten";
+"Lengthen" = "Lengthen";
+"Tone" = "Tone";
+"Neutral" = "Neutral";
+"Formal" = "Formal";
+"Friendly" = "Friendly";
+"Generate" = "Generate";
+"Regenerate" = "Regenerate";
+"Writing..." = "Writing...";
+"Original" = "Original";
+"Result" = "Result";
+"The result will appear here." = "The result will appear here.";
+"Select any text in any application, then press ⌃⌥A." = "Select any text in any application, then press ⌃⌥A.";
+"⌘↵ to generate" = "⌘↵ to generate";
+"Copy result" = "Copy result";
+"Replaces the selected text directly in the active app" = "Replaces the selected text directly in the active app";
+"Add your Gemini API key in Settings to use the writing assistant." = "Add your Gemini API key in Settings to use the writing assistant.";
+"The model name in Settings is invalid." = "The model name in Settings is invalid.";
+"The selected text is too long (limit 20,000 characters)." = "The selected text is too long (limit 20,000 characters).";
+"Gemini rate limit reached. Wait a moment and try again." = "Gemini rate limit reached. Wait a moment and try again.";
+"The request failed. Check your API key and model name." = "The request failed. Check your API key and model name.";
+"Gemini returned an empty response. Try again." = "Gemini returned an empty response. Try again.";
+"Could not reach Gemini. Check your connection and try again." = "Could not reach Gemini. Check your connection and try again.";

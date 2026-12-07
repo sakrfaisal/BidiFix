@@ -4,6 +4,10 @@ import BidiFixCore
 
 @MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// The writing-assistant app installs its extra shortcut and settings
+    /// section here. The alignment-only app leaves this nil, so `BidiFixKit`
+    /// never needs to import the AI module.
+    public static var additionalLaunchHandler: (() -> Void)?
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         // Ensure menu bar only / accessory mode (no Dock icon)
@@ -28,6 +32,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Register global shortcut handlers
         setupGlobalShortcutListeners()
+
+        // Variant-specific wiring (writing assistant) runs after the shared
+        // alignment setup so both apps start from the same baseline.
+        Self.additionalLaunchHandler?()
     }
 
     private func setupGlobalShortcutListeners() {

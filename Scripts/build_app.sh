@@ -4,36 +4,22 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$DIR"
 
-# The alignment-only edition omits the writing-assistant sources entirely.
-# Detect them so the same script works on both branches without edits.
-if [[ -d "$DIR/Sources/BidiFixAI" && -d "$DIR/Apps/BidiFixAI" ]]; then
-    HAS_WRITING_ASSISTANT=1
-    DEFAULT_VARIANT="ai"
-else
-    HAS_WRITING_ASSISTANT=0
-    DEFAULT_VARIANT="core"
-fi
-
 INSTALL=0
 RESTART=0
 IDENTITY="${CODESIGN_IDENTITY:-}"
-VARIANT="$DEFAULT_VARIANT"
+
+APP_NAME="BidiFix"
+BUNDLE_ID="com.bidifix.app"
+EXECUTABLE="BidiFix"
+APP_DIR="$DIR/build/$APP_NAME.app"
 
 usage() {
     cat <<EOF
-Usage: $0 [--variant core|ai|all] [--install] [--restart] [--identity NAME]
+Usage: $0 [--install] [--restart] [--identity NAME]
 
-Variants:
-  core   Alignment-only BidiFix (no writing assistant, no network code path)
-  ai     BidiFix AI (alignment + writing assistant; personal edition only)
-  all    Build and package every variant present in this checkout
+Builds the alignment-only app.
 
-  Default: ai when the writing-assistant sources are present, otherwise core.
-
-  --core             Shortcut for --variant core
-  --ai               Shortcut for --variant ai
-  --all              Shortcut for --variant all
-  --install          Copy the built app(s) to /Applications (default: build only)
+  --install          Copy the built app to /Applications
   --restart          Quit the running copy and open the new build when done
   --identity NAME    Code signing identity (default: auto-detect "BidiFix Dev",
                      otherwise use ad-hoc signing, which is fine for local use)
@@ -42,41 +28,12 @@ Environment:
   CODESIGN_IDENTITY  Same as --identity
 
 Output:
-  build/BidiFix.app       Alignment-only  (com.bidifix.app)
-  build/BidiFix AI.app    Writing assistant (com.bidifix.ai)
-
-Notes:
-  Ad-hoc signing ("-") changes the app identity on every rebuild, so macOS may
-  ask for Accessibility permission again.
+  build/BidiFix.app  com.bidifix.app
 EOF
-}
-
-require_value() {
-    if [[ $# -lt 2 ]]; then
-        echo "❌ $1 requires a value"
-        exit 1
-    fi
 }
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --variant)
-            require_value "$@"
-            VARIANT="$2"
-            shift 2
-            ;;
-        --core)
-            VARIANT="core"
-            shift
-            ;;
-        --ai)
-            VARIANT="ai"
-            shift
-            ;;
-        --all)
-            VARIANT="all"
-            shift
-            ;;
         --install)
             INSTALL=1
             shift
@@ -86,7 +43,10 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --identity)
-            require_value "$@"
+            if [[ $# -lt 2 ]]; then
+                echo "❌ --identity requires a value"
+                exit 1
+            fi
             IDENTITY="$2"
             shift 2
             ;;
@@ -102,23 +62,6 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-case "$VARIANT" in
-    core|ai|all) ;;
-    *)
-        echo "❌ Unknown variant: $VARIANT (expected core, ai, or all)"
-        exit 1
-        ;;
-esac
-
-if [[ "$HAS_WRITING_ASSISTANT" -eq 0 && "$VARIANT" == "ai" ]]; then
-    echo "❌ This checkout has no writing-assistant sources"
-    echo "   (Apps/BidiFixAI and Sources/BidiFixAI are absent)."
-    exit 1
-fi
-if [[ "$HAS_WRITING_ASSISTANT" -eq 0 && "$VARIANT" == "all" ]]; then
-    VARIANT="core"
-fi
-
 if [[ -z "$IDENTITY" ]]; then
     if security find-identity -v -p codesigning 2>/dev/null | grep -q '"BidiFix Dev"'; then
         IDENTITY="BidiFix Dev"
@@ -129,217 +72,93 @@ if [[ -z "$IDENTITY" ]]; then
     fi
 fi
 
-variant_app_name() {
-    case "$1" in
-        core) echo "BidiFix" ;;
-        ai)   echo "BidiFix AI" ;;
-    esac
-}
+echo "Building $APP_NAME..."
+swift build -c release --product "$EXECUTABLE"
+BIN_DIR="$(swift build -c release --product "$EXECUTABLE" --show-bin-path)"
 
-variant_bundle_id() {
-    case "$1" in
-        core) echo "com.bidifix.app" ;;
-        ai)   echo "com.bidifix.ai" ;;
-    esac
-}
+if [[ ! -x "$BIN_DIR/$EXECUTABLE" ]]; then
+    echo "❌ Expected executable not found: $BIN_DIR/$EXECUTABLE"
+    exit 1
+fi
 
-variant_executable() {
-    case "$1" in
-        core) echo "BidiFix" ;;
-        ai)   echo "BidiFixAI" ;;
-    esac
-}
+if pgrep -x "$EXECUTABLE" >/dev/null 2>&1; then
+    echo "⚠️  $APP_NAME is currently running. The new build will not take effect"
+    echo "    until it is restarted (use --restart or quit it from the menu bar)."
+fi
 
-# SwiftPM product name. The AI product is called BidiFixAIApp because the
-# BidiFixAI name is already used by the engine library; it is renamed to
-# BidiFixAI when copied into the bundle.
-variant_product() {
-    case "$1" in
-        core) echo "BidiFix" ;;
-        ai)   echo "BidiFixAIApp" ;;
-    esac
-}
+rm -rf "$APP_DIR"
+mkdir -p "$APP_DIR/Contents/MacOS"
+mkdir -p "$APP_DIR/Contents/Resources"
 
-variant_label() {
-    case "$1" in
-        core) echo "BidiFix (alignment only)" ;;
-        ai)   echo "BidiFix AI (alignment + writing assistant)" ;;
-    esac
-}
+cp "$BIN_DIR/$EXECUTABLE" "$APP_DIR/Contents/MacOS/$EXECUTABLE"
+cp "$DIR/Sources/BidiFixKit/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
 
-variant_app_dir() {
-    echo "$DIR/build/$(variant_app_name "$1").app"
-}
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$APP_DIR/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleExecutable $EXECUTABLE" "$APP_DIR/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleName $APP_NAME" "$APP_DIR/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $APP_NAME" "$APP_DIR/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :BidiFixHasWritingAssistant false" "$APP_DIR/Contents/Info.plist"
 
-build_variant() {
-    local variant="$1"
-    local product
-    local label
-
-    product="$(variant_product "$variant")"
-    label="$(variant_label "$variant")"
-
-    echo "Building $label..."
-    swift build -c release --product "$product"
-
-    if [[ ! -x "$DIR/.build/release/$product" ]]; then
-        echo "❌ Expected executable not found: $DIR/.build/release/$product"
-        exit 1
+# Localizations (SwiftUI / NSLocalizedString read these from the main bundle).
+for lproj in "$DIR/Sources/BidiFixKit/Resources"/*.lproj; do
+    if [ -d "$lproj" ]; then
+        cp -R "$lproj" "$APP_DIR/Contents/Resources/"
     fi
-}
+done
 
-package_variant() {
-    local variant="$1"
-    local app_dir
-    local app_name
-    local bundle_id
-    local executable
-    local product
+if [ -f "$DIR/Sources/BidiFixKit/Resources/AppIcon.icns" ]; then
+    cp "$DIR/Sources/BidiFixKit/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
+fi
 
-    app_dir="$(variant_app_dir "$variant")"
-    app_name="$(variant_app_name "$variant")"
-    bundle_id="$(variant_bundle_id "$variant")"
-    executable="$(variant_executable "$variant")"
-    product="$(variant_product "$variant")"
+if [ -d "$BIN_DIR/KeyboardShortcuts_KeyboardShortcuts.bundle" ]; then
+    cp -R "$BIN_DIR/KeyboardShortcuts_KeyboardShortcuts.bundle" "$APP_DIR/Contents/Resources/"
+fi
 
-    if pgrep -x "$executable" >/dev/null 2>&1; then
-        echo "⚠️  $app_name is currently running. The new build will not take effect"
-        echo "    until it is restarted (use --restart or quit it from the menu bar)."
-    fi
+echo "Validating Info.plist for $APP_NAME..."
+plutil -lint "$APP_DIR/Contents/Info.plist"
 
-    rm -rf "$app_dir"
-    mkdir -p "$app_dir/Contents/MacOS"
-    mkdir -p "$app_dir/Contents/Resources"
+echo "Signing $APP_NAME with identity: $IDENTITY"
+codesign --force --deep --sign "$IDENTITY" "$APP_DIR"
 
-    cp "$DIR/.build/release/$product" "$app_dir/Contents/MacOS/$executable"
-    cp "$DIR/Sources/BidiFixKit/Resources/Info.plist" "$app_dir/Contents/Info.plist"
+echo "Verifying signature..."
+codesign --verify --deep --strict --verbose=2 "$APP_DIR"
 
-    # Give each variant its own identity so both can be installed and granted
-    # Accessibility permission independently.
-    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $bundle_id" "$app_dir/Contents/Info.plist"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable $executable" "$app_dir/Contents/Info.plist"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleName $app_name" "$app_dir/Contents/Info.plist"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $app_name" "$app_dir/Contents/Info.plist"
+touch "$APP_DIR"
+echo "✅ Packaged: $APP_DIR"
 
-    if [[ "$variant" == "ai" ]]; then
-        /usr/libexec/PlistBuddy -c "Set :BidiFixHasWritingAssistant true" "$app_dir/Contents/Info.plist"
-    else
-        /usr/libexec/PlistBuddy -c "Set :BidiFixHasWritingAssistant false" "$app_dir/Contents/Info.plist"
-    fi
-
-    # Localizations (SwiftUI / NSLocalizedString read these from the main bundle).
-    for lproj in "$DIR/Sources/BidiFixKit/Resources"/*.lproj; do
-        if [ -d "$lproj" ]; then
-            cp -R "$lproj" "$app_dir/Contents/Resources/"
-        fi
-    done
-
-    if [ -f "$DIR/Sources/BidiFixKit/Resources/AppIcon.icns" ]; then
-        cp "$DIR/Sources/BidiFixKit/Resources/AppIcon.icns" "$app_dir/Contents/Resources/AppIcon.icns"
-    fi
-
-    if [ -d "$DIR/.build/release/KeyboardShortcuts_KeyboardShortcuts.bundle" ]; then
-        cp -R "$DIR/.build/release/KeyboardShortcuts_KeyboardShortcuts.bundle" "$app_dir/Contents/Resources/"
-    fi
-
-    echo "Validating Info.plist for $app_name..."
-    plutil -lint "$app_dir/Contents/Info.plist"
-
-    echo "Signing $app_name with identity: $IDENTITY"
-    codesign --force --deep --sign "$IDENTITY" "$app_dir"
-
-    echo "Verifying signature..."
-    codesign --verify --deep --strict --verbose=2 "$app_dir"
-
-    # Touch bundle so macOS Finder immediately reloads the icon cache.
-    touch "$app_dir"
-
-    echo "✅ Packaged: $app_dir"
-}
-
-install_variant() {
-    local variant="$1"
-    local app_name
-    local executable
-    local app_dir
-
-    app_name="$(variant_app_name "$variant")"
-    executable="$(variant_executable "$variant")"
-    app_dir="$(variant_app_dir "$variant")"
-
+if [[ "$INSTALL" -eq 1 ]]; then
     if [ -w "/Applications" ]; then
-        echo "Installing /Applications/$app_name.app..."
-        if pgrep -x "$executable" >/dev/null 2>&1; then
-            pkill -x "$executable" >/dev/null 2>&1 || true
+        echo "Installing /Applications/$APP_NAME.app..."
+        if pgrep -x "$EXECUTABLE" >/dev/null 2>&1; then
+            pkill -x "$EXECUTABLE" >/dev/null 2>&1 || true
             sleep 1
         fi
-        rm -rf "/Applications/$app_name.app"
-        cp -R "$app_dir" "/Applications/"
-        /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/$app_name.app" 2>/dev/null || true
-        touch "/Applications/$app_name.app"
-        echo "✅ Installed to /Applications/$app_name.app"
+        rm -rf "/Applications/$APP_NAME.app"
+        cp -R "$APP_DIR" "/Applications/"
+        /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/$APP_NAME.app" 2>/dev/null || true
+        touch "/Applications/$APP_NAME.app"
+        echo "✅ Installed to /Applications/$APP_NAME.app"
     else
-        echo "⚠️  /Applications is not writable; skipping install of $app_name."
+        echo "⚠️  /Applications is not writable; skipping install."
     fi
-}
+fi
 
-restart_variant() {
-    local variant="$1"
-    local app_name
-    local executable
-    local app_dir
-
-    app_name="$(variant_app_name "$variant")"
-    executable="$(variant_executable "$variant")"
-    app_dir="$(variant_app_dir "$variant")"
-
-    if pgrep -x "$executable" >/dev/null 2>&1; then
-        pkill -x "$executable" >/dev/null 2>&1 || true
+if [[ "$RESTART" -eq 1 ]]; then
+    if pgrep -x "$EXECUTABLE" >/dev/null 2>&1; then
+        pkill -x "$EXECUTABLE" >/dev/null 2>&1 || true
         sleep 1
     fi
-
     if [[ "$INSTALL" -eq 1 ]]; then
-        open "/Applications/$app_name.app"
+        open "/Applications/$APP_NAME.app"
     else
-        open "$app_dir"
+        open "$APP_DIR"
     fi
-}
-
-build_package_and_maybe_run() {
-    local variant="$1"
-
-    build_variant "$variant"
-    package_variant "$variant"
-
-    if [[ "$INSTALL" -eq 1 ]]; then
-        install_variant "$variant"
-    fi
-
-    if [[ "$RESTART" -eq 1 ]]; then
-        restart_variant "$variant"
-    fi
-}
-
-if [[ "$VARIANT" == "all" ]]; then
-    build_package_and_maybe_run core
-    build_package_and_maybe_run ai
-else
-    build_package_and_maybe_run "$VARIANT"
 fi
 
 echo
 echo "Done. Launch with:"
-if [[ "$VARIANT" == "all" || "$VARIANT" == "core" ]]; then
-    if [[ "$INSTALL" -eq 1 ]]; then
-        echo "  open \"/Applications/$(variant_app_name core).app\""
-    else
-        echo "  open \"$(variant_app_dir core)\""
-    fi
-fi
-if [[ "$HAS_WRITING_ASSISTANT" -eq 1 && ( "$VARIANT" == "all" || "$VARIANT" == "ai" ) ]]; then
-    if [[ "$INSTALL" -eq 1 ]]; then
-        echo "  open \"/Applications/$(variant_app_name ai).app\""
-    else
-        echo "  open \"$(variant_app_dir ai)\""
-    fi
+if [[ "$INSTALL" -eq 1 ]]; then
+    echo "  open \"/Applications/$APP_NAME.app\""
+else
+    echo "  open \"$APP_DIR\""
 fi
